@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@preact/signals": "^2.11.3",
+    "delaunator": "^5.1.0",
     "geotiff": "^3.0.5",
     "maplibre-gl": "^6.15.0",
     "preact": "^10.29.8",

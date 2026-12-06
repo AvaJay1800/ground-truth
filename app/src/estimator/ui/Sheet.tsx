@@ -1,0 +1,347 @@
+// The plan sheet: the cut and fill drawing, with pan, zoom, a cell readout and a section line.
+import { useEffect, useRef } from 'preact/hooks';
+import { effect, signal } from '@preact/signals';
+import { formatArea, formatLength, formatVolume, type UnitSystem } from '../../math/units';
+import type { Comparison } from '../compare';
+import { classing, renderLayer, stake, type Classing } from '../render';
+import { UNIT_M } from '../surface';
+import {
+  calculating, comparison, compareError, hover, layer, projectName, section, sectionMode, sectionStart, sheetImage,
+  surfaces, tolerance_m, units, usingSample,
+} from '../state';
+
+const FLAG = '#d6156f';
+/** Screen pixels per meter at the current zoom, for the scale bar. */
+const pxPerMeter = signal(0);
+
+function bitmapFor(c: Comparison, cl: Classing): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  cv.width = c.grid.width; cv.height = c.grid.height;
+  const px = renderLayer(c, cl, layer.value);
+  cv.getContext('2d')!.putImageData(new ImageData(px as unknown as Uint8ClampedArray<ArrayBuffer>, c.grid.width, c.grid.height), 0, 0);
+  return cv;
+}
+
+export function Sheet() {
+  const wrap = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const view = useRef({ scale: 1, tx: 0, ty: 0, fitted: '' });
+  const bitmap = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const cv = canvas.current!, box = wrap.current!;
+    const ctx = cv.getContext('2d')!;
+    let raf = 0;
+    let touched = false;   // the user has panned or zoomed, so automatic refits should stop
+
+    const draw = () => {
+      raf = 0;
+      const dpr = window.devicePixelRatio || 1;
+      const w = box.clientWidth, h = box.clientHeight;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const c = comparison.value, bm = bitmap.current, v = view.current;
+      if (!c || !bm) return;
+      ctx.imageSmoothingEnabled = v.scale < 3;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bm, v.tx, v.ty, bm.width * v.scale, bm.height * v.scale);
+      pxPerMeter.value = v.scale / c.grid.cell;
+      // Section line, drawn in survey-flag pink so it reads as something you placed.
+      const s = section.value, st = sectionStart.value;
+      const toScreen = (col: number, row: number): [number, number] => [v.tx + col * v.scale, v.ty + row * v.scale];
+      ctx.lineWidth = 2; ctx.strokeStyle = FLAG; ctx.fillStyle = FLAG; ctx.font = '600 13px Barlow, sans-serif';
+      const dot = (x: number, y: number, label: string) => {
+        ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+        ctx.fillStyle = FLAG; ctx.fillText(label, x + 9, y - 7);
+      };
+      if (s) {
+        const [x0, y0] = toScreen(s.c0, s.r0), [x1, y1] = toScreen(s.c1, s.r1);
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        dot(x0, y0, 'A'); dot(x1, y1, 'B');
+      } else if (st) {
+        const [x0, y0] = toScreen(st.c, st.r);
+        const hv = hover.value;
+        if (hv) { const [x1, y1] = toScreen(hv.c + 0.5, hv.r + 0.5); ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]); }
+        dot(x0, y0, 'A');
+      }
+    };
+    const request = () => { if (!raf) raf = requestAnimationFrame(draw); };
+
+    const fit = (c: Comparison) => {
+      const w = box.clientWidth, h = box.clientHeight;
+      const pad = Math.min(w, h) < 520 ? 14 : 36;
+      // Room for the tools and readout along the top, and for the legend and title block
+      // along the bottom unless the frame is tall enough for the drawing to clear them anyway.
+      const tools = box.querySelector<HTMLElement>('.sheet-tools');
+      const top = (tools ? tools.offsetTop + tools.offsetHeight : 46) + 12;
+      const overlay = Math.max(box.querySelector<HTMLElement>('.legend')?.offsetHeight ?? 236, box.querySelector<HTMLElement>('.titleblock')?.offsetHeight ?? 200) + 22;
+      let availH = h - top - pad;
+      let scale = Math.min((w - pad * 2) / c.grid.width, availH / c.grid.height);
+      if (top + (availH + c.grid.height * scale) / 2 > h - overlay && h - top - overlay > 160) {
+        availH = h - top - overlay;
+        scale = Math.min((w - pad * 2) / c.grid.width, availH / c.grid.height);
+      }
+      view.current = { scale, tx: (w - c.grid.width * scale) / 2, ty: top + (availH - c.grid.height * scale) / 2, fitted: `${c.grid.width}x${c.grid.height}x${c.grid.cell}` };
+    };
+
+    const stopBitmap = effect(() => {
+      const c = comparison.value;
+      layer.value; units.value; tolerance_m.value;
+      if (!c) { bitmap.current = null; request(); return; }
+      bitmap.current = bitmapFor(c, classing(c, units.value, tolerance_m.value));
+      if (view.current.fitted !== `${c.grid.width}x${c.grid.height}x${c.grid.cell}`) {
+        fit(c);
+        // The legend and title block render after this runs; fit again once they have a size.
+        touched = false;
+        requestAnimationFrame(() => { if (!touched && comparison.value === c) { fit(c); request(); } });
+      }
+      request();
+    });
+    const stopOverlay = effect(() => { section.value; sectionStart.value; hover.value; request(); });
+
+    const ro = new ResizeObserver(() => { const c = comparison.value; if (c) fit(c); request(); });
+    ro.observe(box);
+
+    const cellAt = (e: PointerEvent | WheelEvent | MouseEvent) => {
+      const r = cv.getBoundingClientRect(), v = view.current;
+      return { col: (e.clientX - r.left - v.tx) / v.scale, row: (e.clientY - r.top - v.ty) / v.scale, x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    let drag: { x: number; y: number; tx: number; ty: number; moved: boolean } | null = null;
+    const down = (e: PointerEvent) => { if (!comparison.value) return; cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, tx: view.current.tx, ty: view.current.ty, moved: false }; };
+    const move = (e: PointerEvent) => {
+      const c = comparison.value;
+      if (!c) return;
+      if (drag) {
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+        if (drag.moved) { touched = true; view.current.tx = drag.tx + dx; view.current.ty = drag.ty + dy; request(); }
+      }
+      const p = cellAt(e);
+      const col = Math.floor(p.col), row = Math.floor(p.row);
+      hover.value = col >= 0 && row >= 0 && col < c.grid.width && row < c.grid.height ? { c: col, r: row } : null;
+    };
+    const up = (e: PointerEvent) => {
+      const wasDrag = drag?.moved;
+      drag = null;
+      const c = comparison.value;
+      if (!c || wasDrag || sectionMode.value === 'off') return;
+      const p = cellAt(e);
+      if (sectionMode.value === 'first') { sectionStart.value = { c: p.col, r: p.row }; section.value = null; sectionMode.value = 'second'; }
+      else if (sectionStart.value) {
+        section.value = { c0: sectionStart.value.c, r0: sectionStart.value.r, c1: p.col, r1: p.row };
+        sectionStart.value = null; sectionMode.value = 'off';
+      }
+    };
+    const leave = () => { hover.value = null; };
+    const wheel = (e: WheelEvent) => {
+      if (!comparison.value) return;
+      e.preventDefault();
+      const p = cellAt(e), v = view.current;
+      const k = Math.exp(-e.deltaY * 0.0015);
+      const scale = Math.min(60, Math.max(0.02, v.scale * k));
+      v.tx = p.x - p.col * scale; v.ty = p.y - p.row * scale; v.scale = scale;
+      touched = true;
+      request();
+    };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && sectionMode.value !== 'off') { sectionMode.value = 'off'; sectionStart.value = null; } };
+    cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointerleave', leave); cv.addEventListener('wheel', wheel, { passive: false });
+    window.addEventListener('keydown', key);
+
+    // The same drawing, composed as a sheet with a border and title block, for the PNG and the report.
+    sheetImage.current = (width: number) => {
+      const c = comparison.value, bm = bitmap.current;
+      return c && bm ? composeSheet(c, bm, width) : null;
+    };
+    (wrap.current as unknown as { zoomBy?: (k: number) => void; fit?: () => void }).zoomBy = (k: number) => {
+      const v = view.current, w = box.clientWidth / 2, h = box.clientHeight / 2;
+      const col = (w - v.tx) / v.scale, row = (h - v.ty) / v.scale;
+      v.scale = Math.min(60, Math.max(0.02, v.scale * k)); v.tx = w - col * v.scale; v.ty = h - row * v.scale; request();
+    };
+    (wrap.current as unknown as { fit?: () => void }).fit = () => { const c = comparison.value; if (c) { fit(c); request(); } };
+
+    return () => {
+      stopBitmap(); stopOverlay(); ro.disconnect(); window.removeEventListener('keydown', key);
+      cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move); cv.removeEventListener('pointerup', up);
+      cv.removeEventListener('pointerleave', leave); cv.removeEventListener('wheel', wheel);
+      sheetImage.current = null;
+    };
+  }, []);
+
+  const c = comparison.value;
+  const zoom = (k: number) => (wrap.current as unknown as { zoomBy?: (k: number) => void }).zoomBy?.(k);
+  const refit = () => (wrap.current as unknown as { fit?: () => void }).fit?.();
+  return (
+    <section class={`sheet ${sectionMode.value !== 'off' ? 'placing' : ''}`} aria-label="Plan sheet">
+      <div class="sheet-frame" ref={wrap}>
+        <canvas ref={canvas} aria-label={c ? 'Cut and fill map' : 'Empty plan sheet'} />
+        {c && <Readout c={c} />}
+        {c && <Legend c={c} />}
+        {c && <TitleBlock c={c} />}
+        {c && (
+          <div class="sheet-tools" role="toolbar" aria-label="Map view">
+            <div class="seg" role="group" aria-label="Layer">
+              <button type="button" aria-pressed={layer.value === 'cutfill'} onClick={() => (layer.value = 'cutfill')}>Cut and fill</button>
+              <button type="button" aria-pressed={layer.value === 'existing'} onClick={() => (layer.value = 'existing')}>Existing</button>
+              <button type="button" aria-pressed={layer.value === 'design'} onClick={() => (layer.value = 'design')}>Design</button>
+            </div>
+            <button type="button" class="btn icon" onClick={() => zoom(1.4)} aria-label="Zoom in">+</button>
+            <button type="button" class="btn icon" onClick={() => zoom(1 / 1.4)} aria-label="Zoom out">−</button>
+            <button type="button" class="btn" onClick={refit}>Fit</button>
+          </div>
+        )}
+        {sectionMode.value !== 'off' && <div class="placing-hint" role="status">{sectionMode.value === 'first' ? 'Click where the section starts' : 'Click where the section ends'}. Esc cancels.</div>}
+        {calculating.value && <div class="working" role="status">Calculating</div>}
+        {!c && !calculating.value && compareError.value && <div class="sheet-message" role="alert"><h2>The surfaces could not be compared</h2><p>{compareError.value}</p></div>}
+      </div>
+    </section>
+  );
+}
+
+function Readout({ c }: { c: Comparison }) {
+  const h = hover.value;
+  const e = surfaces.existing.value;
+  if (!h || !e) return <div class="readout muted">Point at the drawing for elevations. Scroll to zoom, drag to pan.</div>;
+  const u = units.value;
+  const i = h.r * c.grid.width + h.c;
+  const k = UNIT_M[e.hUnit];
+  const east = (c.grid.originX + (h.c + 0.5) * c.grid.cell) / k, north = (c.grid.originY - (h.r + 0.5) * c.grid.cell) / k;
+  const el = (m: number) => (m === m ? `${formatLength(m, u, u === 'us' ? 1 : 2).value} ${u === 'us' ? 'ft' : 'm'}` : 'none');
+  const cl = classing(c, u, tolerance_m.value);
+  return (
+    <div class="readout" role="status">
+      <span>N {north.toLocaleString('en-US', { maximumFractionDigits: 1 })}</span>
+      <span>E {east.toLocaleString('en-US', { maximumFractionDigits: 1 })}</span>
+      <span>Existing <b>{el(c.existing[i])}</b></span>
+      <span>Design <b>{el(c.design[i])}</b></span>
+      <span class="stake">{stake(c.diff[i], u, cl.grade_m) || 'Outside the design'}</span>
+    </div>
+  );
+}
+
+function Legend({ c }: { c: Comparison }) {
+  const cl = classing(c, units.value, tolerance_m.value);
+  if (layer.value !== 'cutfill') {
+    return <div class="legend"><p>{layer.value === 'existing' ? 'Existing ground' : 'Design surface over existing ground'}, shaded from the northwest. {cl.contourLabel}.</p></div>;
+  }
+  return (
+    <div class="legend" aria-label="Legend">
+      <ol>{cl.classes.map((k) => <li key={k.label}><span class="sw" style={{ background: k.color }} aria-hidden="true" />{k.label}</li>)}</ol>
+      <p>{cl.contourLabel}, design inside the graded area.</p>
+    </div>
+  );
+}
+
+function barLength(pxPerM: number, system: UnitSystem, targetPx = 110): { px: number; label: string } {
+  const unit_m = system === 'us' ? 0.3048006096 : 1;
+  const target = targetPx / pxPerM / unit_m;
+  const p = Math.pow(10, Math.floor(Math.log10(target)));
+  const n = [1, 2, 5, 10].map((m) => m * p).filter((v) => v <= target).pop() ?? p;
+  return { px: n * unit_m * pxPerM, label: `${n.toLocaleString('en-US')} ${system === 'us' ? 'ft' : 'm'}` };
+}
+
+function TitleBlock({ c }: { c: Comparison }) {
+  const u = units.value, e = surfaces.existing.value, d = surfaces.design.value;
+  const bar = pxPerMeter.value > 0 ? barLength(pxPerMeter.value, u) : null;
+  const cell = formatLength(c.grid.cell, u, 2);
+  return (
+    <div class="titleblock" aria-label="Title block">
+      <div class="tb-name">{projectName.value || 'Untitled estimate'}</div>
+      <dl>
+        <div><dt>Existing</dt><dd>{e?.fileName}</dd></div>
+        <div><dt>Design</dt><dd>{d?.fileName}</dd></div>
+        <div><dt>Grid</dt><dd>{Number(cell.value)} {cell.unit} cells</dd></div>
+        <div><dt>Date</dt><dd>{new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</dd></div>
+      </dl>
+      <div class="tb-foot">
+        {bar && <div class="scalebar" style={{ width: `${bar.px}px` }}><span>{bar.label}</span></div>}
+        <svg class="north" viewBox="0 0 24 30" width="22" height="28" aria-label="North is up"><path d="M12 2l6 18-6-4-6 4z" fill="currentColor" /><text x="12" y="29" text-anchor="middle" font-size="8" font-weight="600" fill="currentColor">N</text></svg>
+      </div>
+      {usingSample.value && <p class="tb-note">Sample: real USGS terrain. The pad design is made up.</p>}
+    </div>
+  );
+}
+
+/** Draw the sheet for export: border, drawing, legend, and a title strip with the quantities. */
+function composeSheet(c: Comparison, bm: HTMLCanvasElement, width: number): HTMLCanvasElement {
+  const u = units.value, cl = classing(c, u, tolerance_m.value);
+  const e = surfaces.existing.value, d = surfaces.design.value, r = c.result;
+  const W = width, H = Math.round(width * 0.66), s = W / 2400;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d')!;
+  const ink = '#17212b', graphite = '#56626d', m = 44 * s, strip = 250 * s;
+  g.fillStyle = '#fbfcfa'; g.fillRect(0, 0, W, H);
+  // Drawing area
+  const ax = m, ay = m, aw = W - 2 * m, ah = H - 2 * m - strip;
+  const k = Math.min((aw - 80 * s) / bm.width, (ah - 80 * s) / bm.height);
+  const dx = ax + (aw - bm.width * k) / 2, dy = ay + (ah - bm.height * k) / 2;
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(bm, dx, dy, bm.width * k, bm.height * k);
+  const sec = section.value;
+  if (sec) {
+    g.strokeStyle = FLAG; g.lineWidth = 4 * s; g.beginPath(); g.moveTo(dx + sec.c0 * k, dy + sec.r0 * k); g.lineTo(dx + sec.c1 * k, dy + sec.r1 * k); g.stroke();
+    g.font = `600 ${32 * s}px Barlow, sans-serif`;
+    for (const [col, row, name] of [[sec.c0, sec.r0, 'A'], [sec.c1, sec.r1, 'B']] as Array<[number, number, string]>) {
+      const px = dx + col * k, py = dy + row * k;
+      g.beginPath(); g.arc(px, py, 9 * s, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.stroke();
+      // A white halo keeps the letter readable over any class color.
+      g.lineWidth = 7 * s; g.strokeStyle = '#fff'; g.strokeText(name, px + 16 * s, py - 14 * s);
+      g.fillStyle = FLAG; g.fillText(name, px + 16 * s, py - 14 * s);
+      g.strokeStyle = FLAG; g.lineWidth = 4 * s;
+    }
+  }
+  // Legend, upper left
+  if (layer.value === 'cutfill') {
+    g.font = `500 ${24 * s}px Barlow, sans-serif`; g.textBaseline = 'middle';
+    cl.classes.forEach((kls, i) => {
+      const y = ay + 34 * s + i * 34 * s;
+      g.fillStyle = kls.color; g.fillRect(ax + 24 * s, y - 11 * s, 40 * s, 22 * s);
+      g.strokeStyle = 'rgba(23,33,43,.25)'; g.lineWidth = 1; g.strokeRect(ax + 24 * s, y - 11 * s, 40 * s, 22 * s);
+      g.fillStyle = ink; g.fillText(kls.label, ax + 78 * s, y);
+    });
+  }
+  // Scale bar and north arrow, lower right of the drawing
+  const bar = barLength(k / c.grid.cell, u, 300 * s);
+  const bx = ax + aw - bar.px - 90 * s, by = ay + ah - 30 * s;
+  g.strokeStyle = ink; g.lineWidth = 3 * s; g.beginPath(); g.moveTo(bx, by - 10 * s); g.lineTo(bx, by); g.lineTo(bx + bar.px, by); g.lineTo(bx + bar.px, by - 10 * s); g.stroke();
+  g.fillStyle = ink; g.font = `500 ${22 * s}px Barlow, sans-serif`; g.textBaseline = 'alphabetic'; g.textAlign = 'center'; g.fillText(bar.label, bx + bar.px / 2, by - 14 * s);
+  const nx = ax + aw - 44 * s, ny = by - 52 * s;
+  g.beginPath(); g.moveTo(nx, ny); g.lineTo(nx + 14 * s, ny + 42 * s); g.lineTo(nx, ny + 32 * s); g.lineTo(nx - 14 * s, ny + 42 * s); g.closePath(); g.fill();
+  g.font = `600 ${20 * s}px Barlow, sans-serif`; g.fillText('N', nx, ny + 64 * s); g.textAlign = 'left';
+  // Border and title strip
+  g.strokeStyle = ink; g.lineWidth = 3 * s; g.strokeRect(m, m, W - 2 * m, H - 2 * m);
+  const ty = H - m - strip;
+  g.beginPath(); g.moveTo(m, ty); g.lineTo(W - m, ty); g.stroke();
+  const cols = [m, m + (W - 2 * m) * 0.36, m + (W - 2 * m) * 0.74, W - m];
+  g.lineWidth = 1.5 * s; [1, 2].forEach((i) => { g.beginPath(); g.moveTo(cols[i], ty); g.lineTo(cols[i], H - m); g.stroke(); });
+  const label = (t: string, x: number, y: number) => { g.fillStyle = graphite; g.font = `500 ${20 * s}px Barlow, sans-serif`; g.fillText(t, x, y); };
+  const fitText = (t: string, x: number, y: number, max: number, font: string) => { g.font = font; let out = t; while (out.length > 4 && g.measureText(out).width > max) out = `${out.slice(0, -2).trimEnd()}…`; g.fillText(out, x, y); };
+  // Left: project
+  label('Earthwork estimate', cols[0] + 28 * s, ty + 46 * s);
+  g.fillStyle = ink; fitText(projectName.value || 'Untitled estimate', cols[0] + 28 * s, ty + 112 * s, cols[1] - cols[0] - 56 * s, `600 ${58 * s}px "Barlow Condensed", Barlow, sans-serif`);
+  label(`${formatArea(r.area_m2, u).value} ${formatArea(r.area_m2, u).unit} graded${usingSample.value ? '. Sample: real USGS terrain, made-up pad design.' : ''}`, cols[0] + 28 * s, ty + 162 * s);
+  label('Ground Truth Estimator', cols[0] + 28 * s, ty + 214 * s);
+  // Middle: quantities
+  const q = (name: string, m3: number, color: string, x: number) => {
+    const f = formatVolume(Math.abs(m3), u);
+    g.fillStyle = color; g.fillRect(x, ty + 34 * s, 16 * s, 16 * s);
+    label(name, x + 26 * s, ty + 50 * s);
+    g.fillStyle = ink; g.font = `600 ${64 * s}px "Barlow Condensed", Barlow, sans-serif`; g.fillText(f.value, x, ty + 124 * s);
+    label(f.unit, x, ty + 160 * s);
+  };
+  const qw = (cols[2] - cols[1]) / 3;
+  q('Cut', r.cut_m3, '#3a84c4', cols[1] + 28 * s);
+  q('Fill', r.fill_m3, '#e6831c', cols[1] + 28 * s + qw);
+  q(r.net_m3 < 0 ? 'Net, surplus' : 'Net, shortfall', r.net_m3, graphite, cols[1] + 28 * s + 2 * qw);
+  label(`Bank volumes. Deepest cut ${stake(-r.max_cut_m, u)}, deepest fill ${stake(r.max_fill_m, u)}.`, cols[1] + 28 * s, ty + 214 * s);
+  // Right: sources
+  const rx = cols[2] + 28 * s, rw = cols[3] - cols[2] - 56 * s;
+  const row = (kx: string, v: string, y: number) => { label(kx, rx, y); g.fillStyle = ink; fitText(v, rx + 110 * s, y, rw - 110 * s, `500 ${22 * s}px Barlow, sans-serif`); };
+  row('Existing', e?.fileName ?? '', ty + 50 * s);
+  row('Design', d?.fileName ?? '', ty + 92 * s);
+  row('Grid', `${Number(formatLength(c.grid.cell, u, 2).value)} ${u === 'us' ? 'ft' : 'm'} cells, ${cl.contourLabel}`, ty + 134 * s);
+  row('Date', new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }), ty + 176 * s);
+  label('Estimate only. Verify before bidding.', rx, ty + 218 * s);
+  return cv;
+}

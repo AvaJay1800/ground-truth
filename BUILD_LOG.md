@@ -2,6 +2,44 @@
 
 Dated notes on what was built, what went wrong, what I learned, and one clip-worthy moment per phase.
 
+## 2026-12-06 — Ground Truth Estimator: bring your own surfaces
+
+The Oso demo answers "what changed here." The question a contractor asks is "what changes on my site." This entry turns the engine into a tool: load an existing-ground file and a design file, get the cut and fill map.
+
+**Built**
+
+- A second page in the same Vite app, `/estimator/`, sharing the units, haul and soil modules with the Oso demo.
+- Readers for the four ways surfaces actually travel: LandXML TINs (string-scanned, not DOM-parsed, so large files do not triple in memory), GeoTIFF grids, ASCII DXF (3D faces, or points and contours triangulated), and survey point files with column-order detection. A level pad at a typed elevation stands in when there is no design yet.
+- One comparison grid in meters. TINs are sampled with barycentric weights at cell centers; DEMs bilinearly. Units are converted per file on the way in, with the US survey foot kept distinct from the international foot.
+- Quantities with a plus-or-minus from a stated surface accuracy, topsoil stripping, a slab or pavement section, grade-stake notation for depths, a cross-section tool, balance after compaction, truckloads, working days, and cost from unit prices the user enters.
+- A plan sheet as the interface: drawing border, legend, title block with scale bar and north arrow. The same sheet exports as a PNG and leads the printed report.
+- A sample site so anyone can try it: real USGS terrain near Parker, Colorado, and a simulated building pad written as LandXML.
+- 20 new tests (60 in the app now). Analytic cases plus the sample, which agrees within one percent with an independent NumPy calculation on a different grid.
+
+**Problems hit**
+
+- The USGS image service answers 502 and 504 now and then; the sample script retries.
+- DXF reading started one line late, so every code and value were swapped. Two tests caught it before the UI existed.
+- The legend and title block sat on top of the drawing in a small window. The fit now measures them and keeps the drawing clear, and a phone-width sheet drops the title block.
+- A points file matched by its header row described itself with the wrong column order. Found by loading one in the browser, not by a test; there is a test now.
+
+**Learned**
+
+- Formats are the product. The math is a subtraction; the work is LandXML's northing-first points, faces flagged invisible, DXF contours that carry elevation in group 38, GeoTIFFs that state horizontal units but not vertical ones.
+- Bank net and what you truck are different numbers. The sample is short 1,155 yd³ in bank measure but needs 2,344 yd³ imported once fill is compacted at 0.90. Showing both, with the reason, is the useful part.
+- Say what was assumed at the moment it matters. A file with no stated units gets a highlighted selector and a sentence, and the no-overlap error prints both extents and names the two likely causes.
+
+**Clip-worthy moment**
+
+Drop a LandXML design on top of a drone surface and in about a second there is a plan sheet: blue where the pad cuts in, orange where it fills, 9,553 and 10,707 cubic yards in the title block, and a section line you can drag across it. Nothing left the browser.
+
+**Assumed**
+
+- Both files share one coordinate system; the tool does not reproject.
+- The comparison boundary is where the two surfaces overlap, which for a design TIN is its grading limit.
+- Default surface accuracy is 0.1 ft, a typical drone or RTK figure, shown and editable.
+- Truck capacity and payload are typical published values, shown beside the result so they can be checked against a real fleet.
+
 ## 2026-10-20 — Onboarding, after the first real test
 
 David's first look found two things: he could not find how to draw, and the timeline did not seem to work. Drawing worked; it was three steps away with no cue on the map. The timeline worked; it hid the change colors while scrubbing and the flat deposit's hillshade barely moved, so the map looked broken. Both were feedback problems, and both are the kind a first-time user hits before anything else.

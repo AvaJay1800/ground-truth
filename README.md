@@ -6,6 +6,27 @@ Forty-three people died at Oso on March 22, 2014. This project is about understa
 
 Live: `https://daviddonnell.com/demos/ground-truth/` (see Deploy, below).
 
+## Ground Truth Estimator: cut and fill from your own surfaces
+
+The second app in this repo, at `/estimator/`. Load the ground as it is and the ground as designed; get a cut and fill map, quantities with a plus-or-minus, a cross-section, a haul and cost estimate, and a report you can print. It runs entirely in the browser. Project files are read on your device and never uploaded.
+
+![A cut and fill plan sheet for the sample site](docs/img/estimator-sheet.png)
+
+| | |
+|---|---|
+| Reads | LandXML surfaces (Civil 3D, Trimble Business Center, OpenRoads), GeoTIFF elevation models (drone, lidar), DXF (3D faces, or points and contours with elevations), and survey point files (PNEZD, XYZ, CSV with headers). Feet, US survey feet or meters. |
+| No design yet | Type an elevation and compare the site against a level pad. |
+| Method | Both surfaces are sampled at the centers of one grid (1 ft by default on small sites) and the difference, design minus existing, is summed cell by cell. TINs are sampled exactly inside each triangle; grids are interpolated between cell centers. |
+| Adjustments | Topsoil strip depth, pavement or slab section below finished grade, a tolerance to ignore, and a surface accuracy that sets the plus-or-minus on every volume. |
+| Outputs | Cut, fill, net, graded area, deepest cut and fill in grade-stake notation (C 4.2, F 1.8); a section along any line; balance after compaction, truckloads and working days; cost from unit prices you enter (none are assumed); a PDF report, a PNG plan sheet, a CSV. |
+| Checked | 20 tests, including analytic cases (a pad cut into level ground, a tilted plane that splits into equal wedges) and the sample site, where the app agrees within one percent with an independent NumPy calculation on a different grid. |
+
+Try it without files: "Try the sample site" loads real USGS 3DEP terrain near Parker, Colorado, and a made-up building pad written as a LandXML TIN. The sample says on screen, in the report and in the export that the design is simulated.
+
+What it does not do yet: read DWG (export LandXML or DXF first), reproject between coordinate systems (both files must share one), honor breaklines in point files, or use a boundary other than where the two surfaces overlap. Estimates are for planning; have a qualified estimator or engineer check before pricing work.
+
+Run it with `cd app && npm run dev`, then open `http://localhost:5173/estimator/`. The sample is rebuilt with `python pipeline/make_estimator_sample.py`.
+
 ## Why I built it
 
 I spent years designing software for civil and construction work. Cut and fill, haul cycles and weather days are the daily arithmetic of a job site. I wanted to feel the geospatial side of that arithmetic with my own hands, on real data, before an interview for a product built on photogrammetry, GIS and drone imagery, and to share the build in public. [BUILD_LOG.md](BUILD_LOG.md) has one dated entry per phase with what went wrong and what I learned.

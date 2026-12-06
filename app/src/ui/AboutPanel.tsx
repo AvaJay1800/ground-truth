@@ -71,6 +71,12 @@ export function AboutPanel() {
         </ul>
       </details>
 
+      <h2>Use it on your own site</h2>
+      <p>
+        The same cut and fill math runs on surfaces you load yourself, in the browser, with nothing uploaded:{' '}
+        <a href={`${import.meta.env.BASE_URL}estimator/`}>open the Ground Truth Estimator</a>.
+      </p>
+
       <p><button type="button" class="btn" onClick={() => (welcome.value = true)}>Show the welcome card again</button></p>
 
       <p class="memorial">

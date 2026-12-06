@@ -1,0 +1,71 @@
+import { useEffect, useState } from 'preact/hooks';
+import { loadFile, loadSample, startAutoCompare } from '../actions';
+import { formatOf } from '../load';
+import { comparison, loading, projectName, sheetImage, surfaces, units } from '../state';
+import { Panel } from './Panel';
+import { Report } from './Report';
+import { Sheet } from './Sheet';
+
+export function App() {
+  const [reportImage, setReportImage] = useState<string | null>(null);
+
+  useEffect(() => startAutoCompare(), []);
+
+  // A file dropped anywhere on the page goes to the first empty slot.
+  useEffect(() => {
+    const over = (e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); };
+    const drop = (e: DragEvent) => {
+      const files = Array.from(e.dataTransfer?.files ?? []).filter((f) => formatOf(f.name));
+      if (!files.length || (e.target as HTMLElement | null)?.closest('.drop')) return;
+      e.preventDefault();
+      const slots = (['existing', 'design'] as const).filter((s) => !surfaces[s].value);
+      files.slice(0, slots.length || 1).forEach((f, i) => void loadFile(slots[i] ?? 'design', f));
+    };
+    window.addEventListener('dragover', over); window.addEventListener('drop', drop);
+    return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
+  }, []);
+
+  const prepareReport = () => {
+    const cv = sheetImage.current?.(1800);
+    setReportImage(cv ? cv.toDataURL('image/png') : null);
+  };
+  const print = () => {
+    prepareReport();
+    // Let the report render with its image before the print dialog opens.
+    requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+  };
+  // Development only: fill the report without opening the print dialog.
+  if (import.meta.env.DEV) (window as unknown as { __prepareReport?: () => void }).__prepareReport = prepareReport;
+
+  const empty = !surfaces.existing.value && !surfaces.design.value && !comparison.value;
+  return (
+    <>
+      <div class="screen">
+        <header class="bar">
+          <a class="mark" href={import.meta.env.BASE_URL} title="Ground Truth: the Oso landslide case study"><b>Ground Truth</b> Estimator</a>
+          <input class="project" type="text" value={projectName.value} placeholder="Name this estimate" aria-label="Project name" onInput={(e) => (projectName.value = (e.target as HTMLInputElement).value)} />
+          <div class="seg" role="group" aria-label="Units">
+            <button type="button" aria-pressed={units.value === 'us'} onClick={() => (units.value = 'us')}>ft, yd³</button>
+            <button type="button" aria-pressed={units.value === 'metric'} onClick={() => (units.value = 'metric')}>m, m³</button>
+          </div>
+          <span class="private" title="Files are read by this page on your device. Nothing is sent to a server.">Your files stay on this device</span>
+        </header>
+        <main class="work">
+          <Panel onPrint={print} />
+          <div class="sheet-wrap">
+            <Sheet />
+            {empty && !loading.existing.value && (
+              <div class="empty">
+                <h1>Cut and fill from your own surfaces</h1>
+                <p>Drop an existing-ground file and a design file anywhere on this page. LandXML, GeoTIFF, DXF and point files all work, in feet or meters.</p>
+                <button type="button" class="btn primary" onClick={() => void loadSample()}>Try the sample site</button>
+                <p class="fine">The sample is real USGS terrain near Parker, Colorado, with a made-up building pad.</p>
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
+      <Report image={reportImage} />
+    </>
+  );
+}

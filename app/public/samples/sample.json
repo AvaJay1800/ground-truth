@@ -1,0 +1,35 @@
+{
+ "generated": "2026-12-06",
+ "existing": {
+  "file": "sample-existing-ground.tif",
+  "real": true,
+  "source": "USGS 3D Elevation Program (3DEP) bare-earth elevation, The National Map image service",
+  "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer",
+  "place": "near Parker, Colorado",
+  "lonlat": [
+   -104.7,
+   39.55
+  ],
+  "crs": "EPSG:2232 NAD83 / Colorado Central (US survey feet)",
+  "cell_ft": 2.0,
+  "elevation_ft": [
+   6095.1,
+   6172.8
+  ]
+ },
+ "design": {
+  "file": "sample-design-grade.xml",
+  "real": false,
+  "what": "SIMULATED building pad, 380 by 240 ft at 6142.5 ft, 3:1 side slopes to daylight",
+  "points": 7924,
+  "triangles": 15392
+ },
+ "independent_check": {
+  "method": "NumPy on the 2 ft grid, graded region only, no stripping",
+  "cut_yd3": 9554.3,
+  "fill_yd3": 10711.1,
+  "graded_area_ft2": 121344.0,
+  "max_cut_ft": 10.92,
+  "max_fill_ft": 12.58
+ }
+}

@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import preact from '@preact/preset-vite';
-import { createReadStream, statSync, existsSync, readFileSync } from 'node:fs';
+import { createReadStream, statSync, existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, join, extname } from 'node:path';
 
 // In development the pipeline outputs under ../data/derived are served at /data with
@@ -65,12 +65,41 @@ function copyMaplibreWorker(): Plugin {
   };
 }
 
+// Development only: POST a PNG to /__save/<name>.png and it lands in ../docs/img/.
+// Used to capture the exported sheet for the README. Not part of the build.
+function devSaveImage(): Plugin {
+  return {
+    name: 'dev-save-image',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/__save', (req, res) => {
+        const name = (req.url ?? '').replace(/^\//, '').split('?')[0];
+        if (req.method !== 'POST' || !/^[a-z0-9-]+\.png$/.test(name)) { res.statusCode = 400; res.end('bad request'); return; }
+        const chunks: Buffer[] = [];
+        req.on('data', (c: Buffer) => chunks.push(c));
+        req.on('end', () => {
+          const dir = resolve(import.meta.dirname, '..', 'docs', 'img');
+          mkdirSync(dir, { recursive: true });
+          writeFileSync(join(dir, name), Buffer.concat(chunks));
+          res.end('saved');
+        });
+      });
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
   // Deployed under daviddonnell.com/demos/ground-truth/; dev serves at the root.
   base: command === 'build' ? '/demos/ground-truth/' : '/',
-  plugins: [preact(), serveDerivedData(), copyMaplibreWorker()],
+  plugins: [preact(), serveDerivedData(), copyMaplibreWorker(), devSaveImage()],
   // MapLibre loads its worker with new URL(..., import.meta.url); pre-bundling breaks that path.
   optimizeDeps: { exclude: ['maplibre-gl'] },
+  // Two pages: the Oso case study at the root and the estimator at /estimator/.
+  build: {
+    rollupOptions: {
+      input: { main: resolve(import.meta.dirname, 'index.html'), estimator: resolve(import.meta.dirname, 'estimator', 'index.html') },
+    },
+  },
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
