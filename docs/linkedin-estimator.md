@@ -153,8 +153,8 @@ For post 2, which is the one that moves:
 
 ## Before posting
 
-- Publish the estimator. It is on the `estimator` branch and not live yet, so the links have nowhere to go.
-- Replace the link placeholders.
+- The estimator is live as of 2026-12-06 at `https://daviddonnell.com/demos/ground-truth/estimator/`. The Oso demo is at `https://daviddonnell.com/demos/ground-truth/`.
+- Replace the link placeholders with those two addresses.
 - Read every trade term out loud as if to a superintendent. I checked them against how the tool uses them, not against your experience. Change anything that sounds like software talking.
 - The truck count in post 2 (about 23,600 loads) uses the tool's default tri-axle and a swell of 1.26 for wet mixed earth. Both are settings. If you change either before recording, change the post.
 - Shrink 0.90 is the tool's default for that material and a labeled assumption, not a tested value for either site.
