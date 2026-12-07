@@ -2,8 +2,12 @@
 import { formatArea, formatVolume, m3ToYd3, lengthNumber } from '../../math/units';
 import { currentHaul } from '../actions';
 import { classing } from '../render';
+import { overhaulUnits } from '../movement';
 import { depthBands } from '../takeoff';
-import { comparison, gate, haulMin, hoursPerDay, movePlan, nTrucks, strip_m, takeoffData, tolerance_m, units } from '../state';
+import {
+  comparison, freeHaul_m, gate, haulByDistance, haulMin, hoursPerDay, movePlan, nTrucks, overex_m, overex_m3, overhaulData, respread_m, rockDepth_m, strip_m,
+  takeoffData, tolerance_m, units,
+} from '../state';
 
 const n0 = (x: number) => Math.round(x).toLocaleString('en-US');
 
@@ -55,19 +59,21 @@ export function BalanceSteps() {
   const c = comparison.value, h = currentHaul(), f = useFormat();
   if (!c || !h) return null;
   const r = c.result, b = h.balance;
-  const needed = r.fill_m3 / h.soil.shrink;
-  const out = b.surplus_bank_m3 > 0;
-  const off = out ? b.surplus_bank_m3 : b.borrow_bank_m3, loose = out ? h.exportLoose_m3 : h.importLoose_m3;
+  const ox = h.unsuitable_m3, toPlace = r.fill_m3 + ox;
+  const needed = toPlace / h.soil.shrink;
+  const off = b.surplus_bank_m3 + b.borrow_bank_m3, loose = h.exportLoose_m3 + h.importLoose_m3;
   const money = (x: number) => x.toLocaleString('en-US', { maximumFractionDigits: 0 });
   const rows: Array<[string, string, string]> = [
     ['Cut, as it sits in the ground', 'Summed from the map', `${f.v(r.cut_m3)} ${f.vu} bank`],
     ['Fill, compacted in place', 'Summed from the map', `${f.v(r.fill_m3)} ${f.vu}`],
-    ['Bank cut it takes to make that fill', `${f.v(r.fill_m3)} ÷ ${h.soil.shrink.toFixed(2)} shrink`, `${f.v(needed)} ${f.vu} bank`],
-    ['Cut reused as fill on site', 'The smaller of the cut and the cut needed', `${f.v(b.reuse_bank_m3)} ${f.vu} bank`],
-    out
-      ? ['Surplus to haul away', `${f.v(r.cut_m3)} − ${f.v(b.reuse_bank_m3)}`, `${f.v(off)} ${f.vu} bank`]
-      : ['Shortfall to bring in', `${f.v(needed)} − ${f.v(b.reuse_bank_m3)}`, `${f.v(off)} ${f.vu} bank`],
   ];
+  if (ox > 0) rows.push(['Over-excavated and replaced', `${f.len(overex_m.value, 2)} ${f.lu} deep × ${f.area(ox / overex_m.value)}; dug out as unsuitable, replaced with compacted fill`, `${f.v(ox)} ${f.vu}`]);
+  rows.push(
+    ['Bank cut it takes to make that fill', `${ox > 0 ? `(${f.v(r.fill_m3)} + ${f.v(ox)})` : f.v(r.fill_m3)} ÷ ${h.soil.shrink.toFixed(2)} shrink`, `${f.v(needed)} ${f.vu} bank`],
+    ['Cut reused as fill on site', 'The smaller of the cut and the cut needed', `${f.v(b.reuse_bank_m3)} ${f.vu} bank`],
+  );
+  if (b.surplus_bank_m3 > 0 || b.borrow_bank_m3 <= 0) rows.push([ox > 0 ? 'To haul away' : 'Surplus to haul away', `${f.v(r.cut_m3)} − ${f.v(b.reuse_bank_m3)}${ox > 0 ? ` + ${f.v(ox)} unsuitable` : ''}`, `${f.v(b.surplus_bank_m3)} ${f.vu} bank`]);
+  if (b.borrow_bank_m3 > 0) rows.push(['Shortfall to bring in', `${f.v(needed)} − ${f.v(b.reuse_bank_m3)}`, `${f.v(b.borrow_bank_m3)} ${f.vu} bank`]);
   if (off > 0) {
     rows.push(
       ['The same earth loose, in the trucks', `${f.v(off)} × ${h.soil.swell.toFixed(2)} swell`, `${f.v(loose)} ${f.vu} loose`],
@@ -77,8 +83,16 @@ export function BalanceSteps() {
     );
   }
   if (r.strip_m3 > 0) rows.push(['Topsoil stripped first', `${f.area(r.area_m2)} × ${f.len(strip_m.value, 2)} ${f.lu}`, `${f.v(r.strip_m3)} ${f.vu}, not counted as fill`]);
+  if (r.respread_m3 > 0) {
+    rows.push(['Topsoil respread at the end', `${f.area(r.respread_area_m2)} × ${f.len(respread_m.value, 2)} ${f.lu}`, `${f.v(r.respread_m3)} ${f.vu}`]);
+    rows.push([r.strip_m3 >= r.respread_m3 ? 'Topsoil left over' : 'Topsoil to buy', `${f.v(r.strip_m3)} stripped − ${f.v(r.respread_m3)} respread, yard for yard`, `${f.v(Math.abs(r.strip_m3 - r.respread_m3))} ${f.vu}`]);
+  }
+  if (rockDepth_m.value !== null) rows.push(['Rock in the cut', `Cut deeper than ${f.len(rockDepth_m.value, 1)} ${f.lu} below existing ground`, `${f.v(h.rock_m3)} ${f.vu} bank of the ${f.v(r.cut_m3)}`]);
+  const oh = overhaulData.value;
+  if (oh && freeHaul_m.value !== null) rows.push(['Overhaul', `${f.v(oh.bank_m3)} ${f.vu} moved beyond ${f.len(freeHaul_m.value)} ${f.lu} of free haul, times the extra distance`, `${n0(overhaulUnits(oh.m3m, f.u))} ${f.u === 'us' ? 'station yards' : 'm³ × 100 m'}`]);
   if (h.cost) {
-    rows.push(['Cost from the unit prices entered', `excavate ${money(h.cost.cut)} + place ${money(h.cost.fill)}${h.cost.export > 0 ? ` + haul away ${money(h.cost.export)}` : ''}${h.cost.import > 0 ? ` + import ${money(h.cost.import)}` : ''}`, money(h.cost.total)]);
+    const parts = [`excavate ${money(h.cost.cut)}`, h.cost.rock > 0 ? `rock ${money(h.cost.rock)}` : '', `place ${money(h.cost.fill)}`, h.cost.export > 0 ? `haul away ${money(h.cost.export)}` : '', h.cost.import > 0 ? `import ${money(h.cost.import)}` : '', h.cost.overhaul > 0 ? `overhaul ${money(h.cost.overhaul)}` : ''];
+    rows.push(['Cost from the unit prices entered', parts.filter(Boolean).join(' + '), money(h.cost.total)]);
   }
   return (
     <table class="ws steps">
@@ -156,6 +170,29 @@ export function MovesTable({ limit }: { limit?: number }) {
   );
 }
 
+/** Earth moved on site by how far it goes, with overhaul when a free-haul distance is set. */
+export function HaulBandsTable() {
+  const bands = haulByDistance.value, plan = movePlan.value, oh = overhaulData.value, f = useFormat();
+  if (!bands || !plan || !(plan.reuse_bank_m3 > 0)) return null;
+  const name = (b: typeof bands[number]) => (b.to_m === null ? `Over ${f.len(b.from_m)} ${f.lu}` : b.from_m === 0 ? `Under ${f.len(b.to_m)} ${f.lu}` : `${f.len(b.from_m)} to ${f.len(b.to_m)} ${f.lu}`);
+  return (
+    <table class="ws">
+      <thead><tr><th>Haul distance on site</th><th class="r">Moves</th><th class="r">Bank {f.vu}</th><th class="r">Share</th></tr></thead>
+      <tbody>
+        {bands.map((b) => (
+          <tr key={b.from_m} class={b.bank_m3 > 0 ? '' : 'none'}>
+            <th>{name(b)}</th><td class="r">{b.moves.toLocaleString('en-US')}</td><td class="r">{f.v(b.bank_m3)}</td><td class="r">{Math.round((b.bank_m3 / plan.reuse_bank_m3) * 100)}%</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr><th>All earth moved on site</th><td class="r" /><td class="r">{f.v(plan.reuse_bank_m3)}</td><td class="r">average {f.len(plan.avgHaul_m)} {f.lu}</td></tr>
+        {oh && freeHaul_m.value !== null && <tr><th>Beyond {f.len(freeHaul_m.value)} {f.lu} of free haul</th><td class="r" /><td class="r">{f.v(oh.bank_m3)}</td><td class="r">{n0(overhaulUnits(oh.m3m, f.u))} {f.u === 'us' ? 'station yards' : 'm³ × 100 m'}</td></tr>}
+      </tfoot>
+    </table>
+  );
+}
+
 /** Three headline figures for the haul plan. */
 export function HaulFacts() {
   const plan = movePlan.value, t = takeoffData.value, f = useFormat();
@@ -166,6 +203,7 @@ export function HaulFacts() {
         <tr><th>Moved on site</th><td class="r"><b>{f.v(plan.reuse_bank_m3)} {f.vu}</b> bank ({f.v(plan.within_bank_m3)} inside single squares, {f.v(plan.site_bank_m3)} between squares)</td></tr>
         {plan.out_bank_m3 > 0 && <tr><th>Leaves the site</th><td class="r"><b>{f.v(plan.out_bank_m3)} {f.vu}</b> bank</td></tr>}
         {plan.in_bank_m3 > 0 && <tr><th>Brought in</th><td class="r"><b>{f.v(plan.in_bank_m3)} {f.vu}</b> bank</td></tr>}
+        {overex_m3.value > 0 && <tr><th>Not on this plan</th><td class="r"><b>{f.v(overex_m3.value)} {f.vu}</b> over-excavated, hauled away and replaced with fill</td></tr>}
         <tr><th>Average haul on site</th><td class="r"><b>{f.len(plan.avgHaul_m)} {f.lu}</b>, longest {f.len(plan.maxHaul_m)} {f.lu}</td></tr>
         <tr><th>Squares</th><td class="r">{t.squares.filter((q) => q.cells).length.toLocaleString('en-US')} of {f.len(t.size_m)} {f.lu} on a side</td></tr>
       </tbody>

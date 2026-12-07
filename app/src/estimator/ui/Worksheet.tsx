@@ -4,10 +4,10 @@ import { formatArea, formatVolume, lengthNumber } from '../../math/units';
 import { exportMovesCsv, exportSquaresCsv } from '../actions';
 import { UNIT_WORD } from '../surface';
 import {
-  accuracy_m, comparison, designAdjective, designWord, layer, movePlan, projectName, raiseWords, sampleWords, strip_m, subgrade_m, surfaces,
+  accuracy_m, comparison, overex_m, overex_m3, respread_m, rockDepth_m, rock_m3, designAdjective, designWord, layer, movePlan, projectName, raiseWords, sampleWords, strip_m, subgrade_m, surfaces,
   takeoffData, tolerance_m, units, view,
 } from '../state';
-import { BalanceSteps, BandsTable, HaulFacts, MovesTable, SquaresMatrix } from './Tables';
+import { BalanceSteps, BandsTable, HaulBandsTable, HaulFacts, MovesTable, SquaresMatrix } from './Tables';
 
 export function Worksheet() {
   const c = comparison.value, e = surfaces.existing.value, d = surfaces.design.value, u = units.value;
@@ -51,7 +51,10 @@ export function Worksheet() {
           <tbody>
             <tr><th>What-if shift</th><td>{raiseWords.value ? `The whole design ${raiseWords.value} from the file.` : 'None. The design is as it is in the file.'}</td></tr>
             <tr><th>Topsoil strip</th><td>{strip_m.value > 0 ? `${l(strip_m.value)} taken off the existing ground over the whole compared area before cut and fill are measured: ${v(r.strip_m3)}.` : 'None.'}</td></tr>
+            <tr><th>Topsoil respread</th><td>{r.respread_m3 > 0 ? `${l(respread_m.value)} put back over ${area(r.respread_area_m2)}: ${v(r.respread_m3)}.${r.respread_lower_m > 0 ? ` The design is finished grade, so the earthwork target is lowered ${l(r.respread_lower_m)} everywhere to leave room for it. That is the respread depth times the share of the site that gets it, because the app does not know where the landscaped areas are.` : ' The design is taken as subgrade, so cut and fill are not changed.'}` : 'None.'}</td></tr>
             <tr><th>Pavement or slab section</th><td>{subgrade_m.value > 0 ? `Earthwork stops ${l(subgrade_m.value)} below the ${designAdjective.value} surface.` : `None. The ${designAdjective.value} surface is the earthwork target.`}</td></tr>
+            <tr><th>Over-excavation</th><td>{overex_m3.value > 0 ? `${l(overex_m.value)} deep over ${area(overex_m3.value / overex_m.value)}: ${v(overex_m3.value)} dug out as unsuitable and replaced with compacted fill. It adds to the fill to be made and to the haul away, and is not located on the map.` : 'None.'}</td></tr>
+            <tr><th>Rock</th><td>{rockDepth_m.value !== null ? `Cut deeper than ${l(rockDepth_m.value)} below existing ground is counted as rock: ${v(rock_m3.value)}. This treats rock as lying at one depth under the whole site, which borings rarely show.` : 'No depth to rock given.'}</td></tr>
             <tr><th>Ignored as on grade</th><td>{tolerance_m.value > 0 ? `Differences under ${l(tolerance_m.value)}.` : 'Nothing. Every difference is counted.'}</td></tr>
             <tr><th>Plus-or-minus on cut</th><td>{area(r.cut_area_m2)} of cut × {l(accuracy_m.value)} surface accuracy = ± {v(r.cut_pm_m3)}</td></tr>
             <tr><th>Plus-or-minus on fill</th><td>{area(r.fill_area_m2)} of fill × {l(accuracy_m.value)} surface accuracy = ± {v(r.fill_pm_m3)}</td></tr>
@@ -84,6 +87,7 @@ export function Worksheet() {
               Which squares feed which. Each square uses its own cut first. What is left over goes to the squares that are short, in the pairing with the least total volume times distance. Distances are straight lines between the center of the cut in one square and the center of the fill in the other, so real haul roads will be longer.
             </p>
             <HaulFacts />
+            <HaulBandsTable />
             <MovesTable limit={60} />
             <div class="row ws-actions">
               <button type="button" class="btn" onClick={() => show('haul')}>See the haul plan</button>

@@ -17,6 +17,16 @@ export interface CutFillOptions {
   accuracy_m?: number;
   /** A what-if: the whole design raised (positive) or lowered (negative) by this much, meters. */
   raise_m?: number;
+  /** Topsoil put back at the end, meters deep. */
+  respread_m?: number;
+  /** Area that gets topsoil back, square meters. Null or missing means the whole graded area. */
+  respreadArea_m2?: number | null;
+  /**
+   * True (the default) when the design is finished grade, so earthwork stops below the topsoil.
+   * The app does not know where the landscaped areas are, so the lowering is spread evenly:
+   * respread depth x respread area / graded area, taken off every cell's target.
+   */
+  respreadLowers?: boolean;
 }
 
 export interface CutFillResult {
@@ -29,6 +39,11 @@ export interface CutFillResult {
   /** Area where both surfaces exist. */
   area_m2: number;
   strip_m3: number;
+  /** Topsoil put back: respread depth x respread area. */
+  respread_m3: number;
+  respread_area_m2: number;
+  /** How far the earthwork target was lowered, on average, to leave room for that topsoil. */
+  respread_lower_m: number;
   max_cut_m: number;
   max_fill_m: number;
   cut_pm_m3: number;
@@ -45,11 +60,21 @@ export function cutFill(existing: Float32Array, design: Float32Array, o: CutFill
   const n = existing.length;
   const diff = new Float32Array(n);
   const strip = o.strip_m ?? 0, sub = o.subgrade_m ?? 0, tol = o.tolerance_m ?? 0, acc = o.accuracy_m ?? 0, raise = o.raise_m ?? 0;
+  const respread = Math.max(0, o.respread_m ?? 0);
+  let respreadArea = 0, lower = 0;
+  if (respread > 0) {
+    // The graded area is needed before the first difference is taken, to spread the lowering over it.
+    let both = 0;
+    for (let i = 0; i < n; i++) if (existing[i] === existing[i] && design[i] === design[i]) both++;
+    const area = both * o.cellArea_m2;
+    respreadArea = Math.min(area, Math.max(0, o.respreadArea_m2 ?? area));
+    if (o.respreadLowers !== false && area > 0) lower = respread * respreadArea / area;
+  }
   let cut = 0, fill = 0, cutCells = 0, fillCells = 0, cells = 0, maxCut = 0, maxFill = 0;
   for (let i = 0; i < n; i++) {
     const e = existing[i], d = design[i];
     if (e !== e || d !== d) { diff[i] = NaN; continue; }
-    const dz = (d + raise - sub) - (e - strip);
+    const dz = (d + raise - sub - lower) - (e - strip);
     diff[i] = dz;
     cells++;
     if (dz < -tol) { cut -= dz; cutCells++; if (-dz > maxCut) maxCut = -dz; }
@@ -64,6 +89,9 @@ export function cutFill(existing: Float32Array, design: Float32Array, o: CutFill
     fill_area_m2: fillCells * a,
     area_m2: cells * a,
     strip_m3: cells * a * strip,
+    respread_m3: respread * respreadArea,
+    respread_area_m2: respreadArea,
+    respread_lower_m: lower,
     max_cut_m: maxCut,
     max_fill_m: maxFill,
     // Conservative: the accuracy is applied to every counted cell as if the error were systematic.
@@ -116,20 +144,22 @@ export function quantitiesAt(diff: Float32Array, cellArea_m2: number, tolerance_
  * How far the whole design surface would have to rise (positive) or drop (negative) for the
  * cut to make the fill exactly: cut x shrink = fill. Raising the design can only reduce cut and
  * add fill, so the answer is found by halving the range between "all cut" and "all fill".
- * Returns null when the grid has no compared cells.
+ * `extraFill_m3` is fill the map does not show, such as replacing over-excavated ground; the cut
+ * has to make that too. Returns null when the grid has no compared cells.
  */
-export function balanceShift(diff: Float32Array, tolerance_m: number, shrink: number): number | null {
+export function balanceShift(diff: Float32Array, tolerance_m: number, shrink: number, extraFill_m3 = 0, cellArea_m2 = 1): number | null {
   // Keep only the compared cells, and find the deepest cut and fill to bound the search.
   let n = 0, lo = Infinity, hi = -Infinity;
   for (let i = 0; i < diff.length; i++) { const d = diff[i]; if (d === d) { n++; if (d < lo) lo = d; if (d > hi) hi = d; } }
   if (n === 0) return null;
   const dz = new Float32Array(n);
   for (let i = 0, j = 0; i < diff.length; i++) { const d = diff[i]; if (d === d) dz[j++] = d; }
+  const extra = extraFill_m3 / cellArea_m2;
   // Cut that is left over after making the fill, per unit of cell area. Falls as the design rises.
   const spare = (s: number): number => {
     let cut = 0, fill = 0;
     for (let i = 0; i < n; i++) { const d = dz[i] + s; if (d < -tolerance_m) cut -= d; else if (d > tolerance_m) fill += d; }
-    return cut * shrink - fill;
+    return cut * shrink - fill - extra;
   };
   // At a = -hi nothing is fill; at b = -lo nothing is cut.
   let a = -hi, b = -lo;
@@ -139,4 +169,20 @@ export function balanceShift(diff: Float32Array, tolerance_m: number, shrink: nu
   }
   // A level difference has one answer, the shift that puts everything on grade. `|| 0` turns -0 into 0.
   return (a + b) / 2 || 0;
+}
+
+/**
+ * Cut that would be rock if rock lay at one depth below the existing ground everywhere.
+ * `diff` is measured from the stripped ground, so the strip depth is added back to get the
+ * depth below the ground as surveyed. Bank volume, cubic meters.
+ */
+export function rockCut(diff: Float32Array, cellArea_m2: number, tolerance_m: number, strip_m: number, depthToRock_m: number): number {
+  let rock = 0;
+  for (let i = 0; i < diff.length; i++) {
+    const dz = diff[i];
+    if (!(dz < -tolerance_m)) continue;
+    const cut = -dz, belowRock = cut + strip_m - depthToRock_m;
+    if (belowRock > 0) rock += Math.min(cut, belowRock);
+  }
+  return rock * cellArea_m2;
 }

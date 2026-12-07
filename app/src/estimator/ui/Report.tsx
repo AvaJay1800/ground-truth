@@ -8,11 +8,11 @@ import { currentHaul } from '../actions';
 import { stake } from '../render';
 import { UNIT_WORD } from '../surface';
 import {
-  accuracy_m, comparison, designAdjective, designWord, gate, hoursPerDay, movePlan, nTrucks, projectName, raiseWords, sampleWords, section, strip_m,
+  accuracy_m, comparison, overex_m, overex_m3, respread_m, rockDepth_m, designAdjective, designWord, gate, hoursPerDay, movePlan, nTrucks, projectName, raiseWords, sampleWords, section, strip_m,
   subgrade_m, surfaces, takeoffData, tolerance_m, units, type ReportStyle,
 } from '../state';
 import { SectionChart } from './SectionChart';
-import { BalanceSteps, BandsTable, HaulFacts, MovesTable, SquaresMatrix } from './Tables';
+import { BalanceSteps, BandsTable, HaulBandsTable, HaulFacts, MovesTable, SquaresMatrix } from './Tables';
 
 const KIND: Record<ReportStyle, string> = { bid: 'Earthwork estimate: bid summary', takeoff: 'Earthwork estimate: takeoff worksheet', haul: 'Earthwork estimate: haul plan' };
 const ALT: Record<ReportStyle, string> = { bid: 'Cut and fill map', takeoff: 'Cut and fill map with the takeoff squares and the volumes in each', haul: 'Haul plan: arrows from squares of cut to squares of fill' };
@@ -44,7 +44,10 @@ export function Report({ image, style = 'bid' }: { image: string | null; style?:
           <tr><th>Method</th><td>Both surfaces sampled on one {l(c.grid.cell)} grid ({c.result.cells.toLocaleString('en-US')} cells compared). Difference is {designWord.value.toLowerCase()} minus existing, summed cell by cell.</td></tr>
           {raiseWords.value && <tr><th>What-if shift</th><td>Design {raiseWords.value} from the file, the same amount everywhere</td></tr>}
           <tr><th>Topsoil strip</th><td>{strip_m.value > 0 ? `${l(strip_m.value)} over the graded area` : 'None'}</td></tr>
+          {r.respread_m3 > 0 && <tr><th>Topsoil respread</th><td>{l(respread_m.value)} over {formatArea(r.respread_area_m2, u).value} {formatArea(r.respread_area_m2, u).unit}: {v(r.respread_m3)}. {r.strip_m3 >= r.respread_m3 ? 'Left over' : 'To buy'}: {v(Math.abs(r.strip_m3 - r.respread_m3))}.{r.respread_lower_m > 0 ? ` The earthwork target is lowered ${l(r.respread_lower_m)} everywhere to leave room for it, a site average.` : ''}</td></tr>}
           <tr><th>Pavement or slab section</th><td>{subgrade_m.value > 0 ? `${l(subgrade_m.value)} below the ${designAdjective.value} surface` : `None: the ${designAdjective.value} surface is the earthwork target`}</td></tr>
+          {overex_m3.value > 0 && <tr><th>Over-excavation</th><td>{l(overex_m.value)} deep, {v(overex_m3.value)}: dug out as unsuitable, hauled away, and replaced with compacted fill. Not located on the map.</td></tr>}
+          {rockDepth_m.value !== null && h && <tr><th>Rock</th><td>{v(h.rock_m3)} of the cut is deeper than {l(rockDepth_m.value)} below existing ground and is counted as rock, as if rock lay at one depth under the whole site.</td></tr>}
           <tr><th>Surface accuracy</th><td>{l(accuracy_m.value)}, applied to every counted cell for the ± range</td></tr>
           <tr><th>Ignored below</th><td>{tolerance_m.value > 0 ? l(tolerance_m.value) : 'Nothing: every difference is counted'}</td></tr>
         </tbody>
@@ -82,10 +85,10 @@ export function Report({ image, style = 'bid' }: { image: string | null; style?:
                 <tbody>
                   <tr><th>Material</th><td>{h.soil.label}. Swell {h.soil.swell.toFixed(2)}, shrink {h.soil.shrink.toFixed(2)}.</td></tr>
                   <tr><th>Reused on site</th><td>{v(h.balance.reuse_bank_m3)} bank</td></tr>
-                  {h.balance.surplus_bank_m3 > 0 && <tr><th>Haul away</th><td>{v(h.balance.surplus_bank_m3)} bank, {v(h.exportLoose_m3)} loose</td></tr>}
+                  {h.balance.surplus_bank_m3 > 0 && <tr><th>Haul away</th><td>{v(h.balance.surplus_bank_m3)} bank, {v(h.exportLoose_m3)} loose{h.unsuitable_m3 > 0 ? `, including ${v(h.unsuitable_m3)} of over-excavated ground` : ''}</td></tr>}
                   {h.balance.borrow_bank_m3 > 0 && <tr><th>Import</th><td>{v(h.balance.borrow_bank_m3)} bank, {v(h.importLoose_m3)} loose</td></tr>}
                   <tr><th>Trucking</th><td>{h.loads.toLocaleString('en-US')} loads in a {h.truck.label.toLowerCase()}, {Math.round(h.cycle_min)} minute round trip, {nTrucks.value} trucks, {hoursPerDay.value} hour days: about {h.days < 0.1 ? 'under 0.1' : h.days < 1 ? h.days.toFixed(1) : Math.ceil(h.days)} working days.</td></tr>
-                  {h.cost && <tr><th>Cost from entered unit prices</th><td>{money(h.cost.total)} (excavate {money(h.cost.cut)}, place {money(h.cost.fill)}{h.cost.export > 0 ? `, haul away ${money(h.cost.export)}` : ''}{h.cost.import > 0 ? `, import ${money(h.cost.import)}` : ''})</td></tr>}
+                  {h.cost && <tr><th>Cost from entered unit prices</th><td>{money(h.cost.total)} (excavate {money(h.cost.cut)}{h.cost.rock > 0 ? `, rock ${money(h.cost.rock)}` : ''}, place {money(h.cost.fill)}{h.cost.export > 0 ? `, haul away ${money(h.cost.export)}` : ''}{h.cost.import > 0 ? `, import ${money(h.cost.import)}` : ''}{h.cost.overhaul > 0 ? `, overhaul ${money(h.cost.overhaul)}` : ''})</td></tr>}
                 </tbody>
               </table>
             </>
@@ -115,6 +118,7 @@ export function Report({ image, style = 'bid' }: { image: string | null; style?:
         <>
           <h2>What moves</h2>
           <HaulFacts />
+          <HaulBandsTable />
           <p class="small">
             Each square uses its own cut first. The rest goes to the squares that are short, in the pairing with the least total volume times distance. Distances are straight lines between the center of the cut in one square and the center of the fill in the other; haul roads will be longer.
             {gate.value ? ' Earth leaving or entering the site is measured to the gate marked on the plan.' : ' No gate is marked, so no distance is given for earth leaving or entering the site.'}

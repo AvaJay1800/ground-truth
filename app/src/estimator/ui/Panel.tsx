@@ -3,17 +3,19 @@ import { useRef, useState } from 'preact/hooks';
 import { SOILS, TRUCKS } from '../../content/haulDefaults';
 import { formatArea, formatLength, formatVolume, mToFt, lengthNumber } from '../../math/units';
 import {
-  balanceSite, currentHaul, exportPng, exportStyleCsv, loadFile, priceFromPerM3, priceToPerM3, removeSurface, reread,
+  balanceSite, currentHaul, exportPng, exportStyleCsv, loadFile, overhaulPriceFromStored, overhaulPriceToStored, priceFromPerM3, priceToPerM3, removeSurface, reread,
   setLevelPad, setRaise, setSurfaceUnits,
 } from '../actions';
 import { CELL_CHOICES_FT, CELL_CHOICES_M } from '../compare';
 import { ACCEPT } from '../load';
+import { overhaulUnits } from '../movement';
 import { COLUMN_ORDER_LABEL, type ColumnOrder } from '../parse/points';
 import { stake } from '../render';
 import { UNIT_LABEL, UNIT_M, type LinearUnit } from '../surface';
 import {
   accuracy_m, asDrawn, calculating, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks, priceCut,
-  priceExport, priceFill, priceImport, section, sectionMode, sectionStart, soilId, strip_m, subgrade_m, surfaces,
+  priceExport, priceFill, priceImport, priceOverhaul, priceRock, freeHaul_m, haulByDistance, overex_m, overex_m3, overexArea_m2, overhaulData,
+  respread_m, respreadArea_m2, respreadLowers, rockDepth_m, rock_m3, section, sectionMode, sectionStart, soilId, strip_m, subgrade_m, surfaces,
   designAdjective, designWord, gate, gateMode, layer, movePlan, sample, sampleWords, raiseSolved, raiseWords, squareChoice, squareSizes, takeoffData, tolerance_m, truckId, units, view,
   type ReportStyle, type Slot,
 } from '../state';
@@ -115,17 +117,66 @@ function LengthField({ label, value, onChange, step, hint }: { label: string; va
   );
 }
 
+/** A length that may be left blank, meaning "not given". */
+function OptionalLengthField({ label, value, onChange, step, hint, placeholder }: { label: string; value: number | null; onChange(m: number | null): void; step: number; hint?: string; placeholder?: string }) {
+  const u = units.value;
+  const shown = value === null ? '' : Number((u === 'us' ? mToFt(value) : value).toFixed(3));
+  return (
+    <label class="field">{label} ({u === 'us' ? 'ft' : 'm'})
+      <input type="number" min="0" step={step} value={shown} placeholder={placeholder ?? 'none'} onChange={(e) => { const t = (e.target as HTMLInputElement).value, v = Number(t); onChange(t === '' || !Number.isFinite(v) ? null : Math.max(0, v) * (u === 'us' ? FT : 1)); }} />
+      {hint && <span class="hint">{hint}</span>}
+    </label>
+  );
+}
+
+/** An area in square feet or square meters. Blank means the whole graded area. */
+function AreaField({ label, value, onChange, whole_m2, hint }: { label: string; value: number | null; onChange(m2: number | null): void; whole_m2: number; hint?: string }) {
+  const u = units.value, k = u === 'us' ? mToFt(1) * mToFt(1) : 1;
+  const shown = value === null ? '' : Math.round(value * k);
+  return (
+    <label class="field">{label} ({u === 'us' ? 'ft²' : 'm²'})
+      <input type="number" min="0" step={u === 'us' ? 1000 : 100} value={shown} placeholder={`whole site, ${Math.round(whole_m2 * k).toLocaleString('en-US')}`} onChange={(e) => { const t = (e.target as HTMLInputElement).value, v = Number(t); onChange(t === '' || !Number.isFinite(v) ? null : Math.max(0, v) / k); }} />
+      {hint && <span class="hint">{hint}</span>}
+    </label>
+  );
+}
+
 function Settings() {
   const u = units.value, c = comparison.value;
   const choices = u === 'us' ? CELL_CHOICES_FT.map((f) => ({ m: f * 0.3048, label: `${f} ft` })) : CELL_CHOICES_M.map((m) => ({ m, label: `${m} m` }));
   const used = c ? formatLength(c.grid.cell, u, 2) : null;
   return (
     <details class="fold">
-      <summary>Adjustments<span>{[strip_m.value > 0 ? 'stripping' : '', subgrade_m.value > 0 ? 'slab section' : '', cellChoice.value ? 'custom grid' : ''].filter(Boolean).join(', ') || 'none applied'}</span></summary>
+      <summary>Adjustments<span>{[strip_m.value > 0 ? 'stripping' : '', respread_m.value > 0 ? 'respread' : '', subgrade_m.value > 0 ? 'slab section' : '', overex_m.value > 0 ? 'over-excavation' : '', rockDepth_m.value !== null ? 'rock' : '', cellChoice.value ? 'custom grid' : ''].filter(Boolean).join(', ') || 'none applied'}</span></summary>
       <div class="fold-body">
+        <h3>Topsoil</h3>
         <div class="fields">
-          <LengthField label="Topsoil strip depth" value={strip_m.value} onChange={(m) => (strip_m.value = m)} step={0.1} hint="Removed over the whole graded area before cut and fill are measured." />
+          <LengthField label="Strip depth" value={strip_m.value} onChange={(m) => (strip_m.value = m)} step={0.1} hint="Removed over the whole graded area before cut and fill are measured." />
+          <LengthField label="Respread depth" value={respread_m.value} onChange={(m) => (respread_m.value = m)} step={0.1} hint="Topsoil put back on lawns and planting at the end." />
+        </div>
+        {respread_m.value > 0 && c && (
+          <>
+            <AreaField label="Respread over" value={respreadArea_m2.value} onChange={(m2) => (respreadArea_m2.value = m2)} whole_m2={c.result.area_m2} hint="The landscaped area. Leave blank if topsoil goes back everywhere." />
+            <label class="check">
+              <input type="checkbox" checked={respreadLowers.value} onChange={(e) => (respreadLowers.value = (e.target as HTMLInputElement).checked)} />
+              The design is finished grade, so earthwork stops below the topsoil
+            </label>
+            {respreadLowers.value && (
+              <p class="hint">The app does not know where the landscaped areas are, so the earthwork target is lowered by the same {lengthNumber(c.result.respread_lower_m, u, 2)} {u === 'us' ? 'ft' : 'm'} everywhere: the respread depth times the share of the site that gets it. The net is close; the split between cut and fill is approximate.</p>
+            )}
+          </>
+        )}
+        <h3>Below the design</h3>
+        <div class="fields">
           <LengthField label="Pavement or slab section" value={subgrade_m.value} onChange={(m) => (subgrade_m.value = m)} step={0.1} hint="If the design is finished grade, earthwork stops this far below it." />
+          <LengthField label="Over-excavate and replace" value={overex_m.value} onChange={(m) => (overex_m.value = m)} step={0.5} hint="Unsuitable ground dug out below the design and replaced with compacted fill." />
+        </div>
+        {overex_m.value > 0 && c && (
+          <AreaField label="Over-excavate over" value={overexArea_m2.value} onChange={(m2) => (overexArea_m2.value = m2)} whole_m2={c.result.area_m2} hint="Usually the building pad. Counted as hauled away and replaced yard for yard; it is not placed on the map." />
+        )}
+        <OptionalLengthField label="Depth to rock" value={rockDepth_m.value} onChange={(m) => (rockDepth_m.value = m)} step={0.5} hint="From the borings. Cut deeper than this below existing ground is counted as rock, as if rock lay at one depth under the whole site." />
+        <h3>Accuracy</h3>
+        <div class="fields">
           <LengthField label="Surface accuracy" value={accuracy_m.value} onChange={(m) => (accuracy_m.value = m)} step={0.05} hint="How far off the surveys may be. Sets the plus-or-minus on every volume." />
           <LengthField label="Ignore differences under" value={tolerance_m.value} onChange={(m) => (tolerance_m.value = m)} step={0.05} hint="Treat anything smaller as on grade." />
         </div>
@@ -144,9 +195,10 @@ function Settings() {
 /** What is left to haul once the cut has made what fill it can. */
 function haulWords(b: Balance, u: 'us' | 'metric'): string {
   const v = (m3: number) => `${formatVolume(m3, u).value} ${formatVolume(1, u).unit}`;
-  if (formatVolume(b.surplus_bank_m3, u).value !== '0') return `${v(b.surplus_bank_m3)} to haul away`;
-  if (formatVolume(b.borrow_bank_m3, u).value !== '0') return `${v(b.borrow_bank_m3)} to bring in`;
-  return 'nothing to haul';
+  const parts: string[] = [];
+  if (formatVolume(b.surplus_bank_m3, u).value !== '0') parts.push(`${v(b.surplus_bank_m3)} to haul away`);
+  if (formatVolume(b.borrow_bank_m3, u).value !== '0') parts.push(`${v(b.borrow_bank_m3)} to bring in`);
+  return parts.join(', ') || 'nothing to haul';
 }
 
 /** A what-if: move the whole design up or down until the cut makes the fill. */
@@ -183,6 +235,7 @@ function BalanceFold() {
         )}
         {c.raise_m !== 0 && raiseSolved.value && haulWords(h.balance, u) !== 'nothing to haul' && <p class="hint">Design elevations move in steps of {u === 'us' ? '0.01 ft' : '1 mm'}, so the nearest step can leave a little to haul.</p>}
         {padAt !== null && c.raise_m !== 0 && <p class="note">That puts the level pad at elevation {lengthNumber(padAt, u, 2)} {lu}.</p>}
+        {h.unsuitable_m3 > 0 && <p class="hint">The {formatVolume(h.unsuitable_m3, u).value} {formatVolume(1, u).unit} of over-excavated ground leaves the site whatever the design elevation, so it stays in the haul away.</p>}
         {c.raise_m !== 0 && <p class="note sample">Everything on this page now describes the shifted design, and the sheet, the reports and the exports say so.</p>}
         <p class="note">This moves every design elevation by the same amount. Slopes that tie into existing ground, drainage and utilities would all have to be redesigned to match, so it is a number to take to the engineer, not one to build from.</p>
       </div>
@@ -211,6 +264,10 @@ function Quantities() {
           <tr><th>Deepest cut</th><td>{stake(-r.max_cut_m, u)} {u === 'us' ? 'ft' : 'm'}</td></tr>
           <tr><th>Deepest fill</th><td>{stake(r.max_fill_m, u)} {u === 'us' ? 'ft' : 'm'}</td></tr>
           {r.strip_m3 > 0 && <tr><th>Topsoil stripped</th><td>{v(r.strip_m3).value} {v(1).unit}</td></tr>}
+          {r.respread_m3 > 0 && <tr><th>Topsoil respread</th><td>{v(r.respread_m3).value} {v(1).unit}</td></tr>}
+          {r.respread_m3 > 0 && <tr><th>{r.strip_m3 >= r.respread_m3 ? 'Topsoil left over' : 'Topsoil to buy'}</th><td>{v(Math.abs(r.strip_m3 - r.respread_m3)).value} {v(1).unit}</td></tr>}
+          {overex_m3.value > 0 && <tr><th>Over-excavated and replaced</th><td>{v(overex_m3.value).value} {v(1).unit}</td></tr>}
+          {rockDepth_m.value !== null && <tr><th>Rock in the cut</th><td>{v(rock_m3.value).value} {v(1).unit}</td></tr>}
         </tbody>
       </table>
       <p class="note">Bank volumes, as the ground sits, before swell or compaction. The ± applies your surface accuracy to every cell that counted, so it is cautious.</p>
@@ -245,6 +302,35 @@ export function SampleFiles({ which }: { which?: keyof typeof SAMPLE_FILES }) {
   );
 }
 
+/** Earth moved on site by how far it goes, and what is beyond the free-haul distance. */
+function HaulDistance() {
+  const bands = haulByDistance.value, oh = overhaulData.value, u = units.value;
+  if (!bands) return null;
+  const lu = u === 'us' ? 'ft' : 'm';
+  const len = (m: number) => lengthNumber(m, u, 0);
+  const v = (m3: number) => `${formatVolume(m3, u).value} ${formatVolume(1, u).unit}`;
+  const used = bands.filter((b) => b.bank_m3 > 0);
+  return (
+    <>
+      <h3>Haul by distance</h3>
+      {used.length > 0 ? (
+        <table class="facts">
+          <tbody>
+            {used.map((b) => <tr key={b.from_m}><th>{b.to_m === null ? `Over ${len(b.from_m)} ${lu}` : b.from_m === 0 ? `Under ${len(b.to_m)} ${lu}` : `${len(b.from_m)} to ${len(b.to_m)} ${lu}`}</th><td>{v(b.bank_m3)}</td></tr>)}
+          </tbody>
+        </table>
+      ) : <p class="hint">Nothing moves on site.</p>}
+      <OptionalLengthField label="Free haul distance" value={freeHaul_m.value} onChange={(m) => (freeHaul_m.value = m)} step={50} placeholder="not set" hint="The haul your excavation price already covers. Earth moved farther is overhaul." />
+      {oh && (
+        <ul class="balance">
+          <li>Moved beyond free haul: <b>{v(oh.bank_m3)}</b> bank.</li>
+          <li>Overhaul: <b>{Math.round(overhaulUnits(oh.m3m, u)).toLocaleString('en-US')}</b> {u === 'us' ? 'station yards (yd³ × 100 ft)' : 'm³ × 100 m'}.</li>
+        </ul>
+      )}
+    </>
+  );
+}
+
 function MovementFold() {
   const t = takeoffData.value, plan = movePlan.value, sizes = squareSizes.value, u = units.value;
   if (!t || !plan || !sizes) return null;
@@ -269,7 +355,9 @@ function MovementFold() {
           {plan.site_bank_m3 > 0 && <li>Longest move between squares: <b>{len(plan.maxHaul_m)}</b>.</li>}
           {plan.out_bank_m3 > 0 && <li>Leaves the site: <b>{v(plan.out_bank_m3)}</b> bank.</li>}
           {plan.in_bank_m3 > 0 && <li>Brought in: <b>{v(plan.in_bank_m3)}</b> bank.</li>}
+          {overex_m3.value > 0 && <li>Not on this plan: <b>{v(overex_m3.value)}</b> over-excavated, hauled away and replaced with fill.</li>}
         </ul>
+        <HaulDistance />
         <h3>Site gate</h3>
         <p class="hint">{gate.value ? 'Earth leaving or arriving is routed to the gate you placed.' : 'Mark where trucks enter and leave, and the plan will route surplus and imported fill through it.'}</p>
         <div class="row">
@@ -282,7 +370,7 @@ function MovementFold() {
           <button type="button" class="btn" onClick={() => show('takeoff')}>Show the takeoff grid</button>
           <button type="button" class="btn" onClick={() => show('haul')}>Show the haul plan</button>
         </div>
-        <p class="note">Distances are straight lines between the center of the cut in one square and the center of the fill in another. Real haul roads are longer.</p>
+        <p class="note">Distances are straight lines between the center of the cut in one square and the center of the fill in another. Real haul roads are longer.{overex_m3.value > 0 ? ' Over-excavation is not on this plan, because the app does not know where it is.' : ''}</p>
       </div>
     </details>
   );
@@ -328,7 +416,7 @@ function HaulCostFold() {
   if (!h) return null;
   const v = (m3: number) => `${formatVolume(m3, u).value} ${formatVolume(1, u).unit}`;
   const money = (x: number) => x.toLocaleString('en-US', { maximumFractionDigits: 0 });
-  const exporting = h.balance.surplus_bank_m3 > 0;
+  const exporting = h.balance.surplus_bank_m3 > 0, importing = h.balance.borrow_bank_m3 > 0;
   const summary = h.loads ? `${h.loads.toLocaleString('en-US')} truckloads, ${h.days < 0.1 ? 'under 0.1' : h.days < 1 ? h.days.toFixed(1) : Math.ceil(h.days)} working days${h.cost ? `, ${money(h.cost.total)} total` : ''}` : 'balanced on site';
   return (
     <details class="fold">
@@ -342,9 +430,8 @@ function HaulCostFold() {
         </label>
         <ul class="balance">
           <li>Cut reused as fill on site: <b>{v(h.balance.reuse_bank_m3)}</b> bank.</li>
-          {exporting
-            ? <li>Surplus to haul away: <b>{v(h.balance.surplus_bank_m3)}</b> bank, <b>{v(h.exportLoose_m3)}</b> loose in the trucks.</li>
-            : <li>Fill to bring in: <b>{v(h.balance.borrow_bank_m3)}</b> bank, <b>{v(h.importLoose_m3)}</b> loose in the trucks.</li>}
+          {exporting && <li>{h.unsuitable_m3 > 0 ? 'To haul away' : 'Surplus to haul away'}: <b>{v(h.balance.surplus_bank_m3)}</b> bank, <b>{v(h.exportLoose_m3)}</b> loose in the trucks{h.unsuitable_m3 > 0 ? `. That includes ${v(h.unsuitable_m3)} of over-excavated ground, which cannot be reused` : ''}.</li>}
+          {(importing || !exporting) && <li>Fill to bring in: <b>{v(h.balance.borrow_bank_m3)}</b> bank, <b>{v(h.importLoose_m3)}</b> loose in the trucks.</li>}
         </ul>
         <div class="fields">
           <label class="field">Truck
@@ -368,14 +455,23 @@ function HaulCostFold() {
           <PriceField label="Place and compact" sig={priceFill} />
           <PriceField label="Haul away" sig={priceExport} />
           <PriceField label="Import fill" sig={priceImport} />
+          {h.rock_m3 > 0 && <PriceField label="Excavate rock" sig={priceRock} />}
+          {overhaulData.value && (
+            <label class="field">Overhaul (per {u === 'us' ? 'station yard' : 'm³ × 100 m'})
+              <input type="number" min="0" step="0.01" placeholder="your price" value={overhaulPriceFromStored(priceOverhaul.value, u) === null ? '' : Number(overhaulPriceFromStored(priceOverhaul.value, u)!.toFixed(3))} onChange={(e) => { const t = (e.target as HTMLInputElement).value; priceOverhaul.value = t === '' ? null : overhaulPriceToStored(Math.max(0, Number(t)), u); }} />
+            </label>
+          )}
         </div>
+        {h.rock_m3 > 0 && <p class="hint">Rock is priced on its own line and taken out of the common excavation. The balance and the truck count still treat it as the material picked above; rock swells more than earth.</p>}
         {h.cost && (
           <table class="facts">
             <tbody>
-              <tr><th>Excavate</th><td>{money(h.cost.cut)}</td></tr>
+              <tr><th>{h.rock_m3 > 0 ? 'Excavate, common' : 'Excavate'}</th><td>{money(h.cost.cut)}</td></tr>
+              {h.rock_m3 > 0 && <tr><th>Excavate, rock</th><td>{h.cost.rock > 0 ? money(h.cost.rock) : 'no price entered'}</td></tr>}
               <tr><th>Place and compact</th><td>{money(h.cost.fill)}</td></tr>
               {h.cost.export > 0 && <tr><th>Haul away</th><td>{money(h.cost.export)}</td></tr>}
               {h.cost.import > 0 && <tr><th>Import fill</th><td>{money(h.cost.import)}</td></tr>}
+              {h.cost.overhaul > 0 && <tr><th>Overhaul</th><td>{money(h.cost.overhaul)}</td></tr>}
               <tr class="total"><th>Total</th><td>{money(h.cost.total)}</td></tr>
             </tbody>
           </table>

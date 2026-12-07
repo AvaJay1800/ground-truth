@@ -12,6 +12,10 @@ export interface CompareSettings {
   accuracy_m: number;
   /** A what-if: the whole design surface raised (positive) or lowered (negative) by this much, meters. */
   raise_m?: number;
+  /** Topsoil respread: depth, area (null for the whole site) and whether it lowers the earthwork target. */
+  respread_m?: number;
+  respreadArea_m2?: number | null;
+  respreadLowers?: boolean;
 }
 
 export interface Comparison {
@@ -72,6 +76,7 @@ export function compare(existing: LoadedSurface, design: LoadedSurface, s: Compa
   const de = rasterize(design.surface, UNIT_M[design.hUnit], UNIT_M[design.vUnit], grid);
   const { result, diff } = cutFill(ex, de, {
     cellArea_m2: cell * cell, strip_m: s.strip_m, subgrade_m: s.subgrade_m, tolerance_m: s.tolerance_m, accuracy_m: s.accuracy_m, raise_m: s.raise_m,
+    respread_m: s.respread_m, respreadArea_m2: s.respreadArea_m2, respreadLowers: s.respreadLowers,
   });
   // The quantities above took the shift in full precision. The gridded design is moved afterwards,
   // for the map, the readout and the section; 32-bit elevations would round the shift a little.

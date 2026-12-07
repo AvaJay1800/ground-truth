@@ -1,6 +1,7 @@
 // Everything the interface can ask for: load a file, change a setting, recalculate, export.
 import { effect } from '@preact/signals';
 import { SOILS } from '../content/haulDefaults';
+import { overhaulUnits } from './movement';
 import { formatArea, formatLength, formatVolume, ftToM, m3ToYd3, mToFt } from '../math/units';
 import { compare, NoOverlapError } from './compare';
 import { balanceShift } from './cutfill';
@@ -11,7 +12,7 @@ import { UNIT_M, UNIT_WORD, type LinearUnit } from './surface';
 import {
   accuracy_m, calculating, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks,
   priceCut, priceExport, priceFill, priceImport, projectName, section, sectionMode, sectionStart, sheetImage, soilId,
-  gate, gateMode, markSolved, movePlan, raise_m, raiseSolvedFor, raiseWords, sample, strip_m, subgrade_m, surfaces, takeoffData, tolerance_m, truckId, units, type ReportStyle, type Slot,
+  gate, gateMode, markSolved, movePlan, overex_m, overexArea_m2, overex_m3, overhaulData, priceOverhaul, priceRock, rockDepth_m, rock_m3, freeHaul_m, respread_m, respreadArea_m2, respreadLowers, raise_m, raiseSolvedFor, raiseWords, sample, strip_m, subgrade_m, surfaces, takeoffData, tolerance_m, truckId, units, type ReportStyle, type Slot,
 } from './state';
 
 function adopt(slot: Slot, s: LoadedSurface) {
@@ -51,7 +52,14 @@ export async function loadFile(slot: Slot, file: File): Promise<void> {
   await loadBuffer(slot, file.name, await file.arrayBuffer());
 }
 
+/** A built-in example opens with its own published numbers, so adjustments left over from another job are cleared. */
+function clearAdjustments(): void {
+  strip_m.value = 0; subgrade_m.value = 0; respread_m.value = 0; respreadArea_m2.value = null; respreadLowers.value = true;
+  overex_m.value = 0; overexArea_m2.value = null; rockDepth_m.value = null; freeHaul_m.value = null;
+}
+
 export async function loadSample(): Promise<void> {
+  clearAdjustments();
   const base = `${import.meta.env.BASE_URL}samples/`;
   loading.existing.value = loading.design.value = true;
   try {
@@ -74,6 +82,7 @@ export async function loadSample(): Promise<void> {
 
 /** The real example: Little Dry Creek in Westminster, Colorado, from two USGS lidar surveys. */
 export async function loadWestminster(): Promise<void> {
+  clearAdjustments();
   const base = `${import.meta.env.BASE_URL}samples/`;
   loading.existing.value = loading.design.value = true;
   try {
@@ -133,7 +142,8 @@ let timer: number | undefined;
 export function startAutoCompare(): () => void {
   return effect(() => {
     const e = surfaces.existing.value, d = surfaces.design.value;
-    const s = { cell_m: cellChoice.value, strip_m: strip_m.value, subgrade_m: subgrade_m.value, tolerance_m: tolerance_m.value, accuracy_m: accuracy_m.value, raise_m: raise_m.value };
+    const s = { cell_m: cellChoice.value, strip_m: strip_m.value, subgrade_m: subgrade_m.value, tolerance_m: tolerance_m.value, accuracy_m: accuracy_m.value, raise_m: raise_m.value,
+      respread_m: respread_m.value, respreadArea_m2: respreadArea_m2.value, respreadLowers: respreadLowers.value };
     const imperial = units.value === 'us';
     window.clearTimeout(timer);
     if (!e || !d) { comparison.value = null; compareError.value = null; return; }
@@ -171,7 +181,8 @@ export function balanceSite(): void {
   if (!c) return;
   const soil = SOILS.find((x) => x.id === soilId.value) ?? SOILS[0];
   // The grid already includes any shift in force, so the answer is added to it.
-  const more = balanceShift(c.diff, tolerance_m.value, soil.shrink);
+  // Replacing over-excavated ground is fill the map does not show; the cut has to make that too.
+  const more = balanceShift(c.diff, tolerance_m.value, soil.shrink, overex_m3.value, c.grid.cell * c.grid.cell);
   if (more !== null) setRaise(c.raise_m + more, true);
 }
 
@@ -181,6 +192,8 @@ export function currentHaul() {
   return haulCost(c.result, {
     soilId: soilId.value, truckId: truckId.value, haulMin: haulMin.value, nTrucks: nTrucks.value, hoursPerDay: hoursPerDay.value,
     priceCut: priceCut.value, priceFill: priceFill.value, priceExport: priceExport.value, priceImport: priceImport.value,
+    overex_m3: overex_m3.value, rock_m3: rock_m3.value, priceRock: priceRock.value,
+    overhaul_m3m: overhaulData.value?.m3m ?? 0, priceOverhaul: priceOverhaul.value,
   });
 }
 
@@ -220,6 +233,19 @@ export function exportCsv(): void {
     ['Pavement or slab below finished grade', l(subgrade_m.value).value, l(subgrade_m.value).unit],
     ['Surface accuracy used', l(accuracy_m.value).value, l(accuracy_m.value).unit],
   ];
+  if (r.respread_m3 > 0) {
+    rows.push(['Topsoil respread', v(r.respread_m3).value, `${v(1).unit}, ${l(respread_m.value).value} ${l(1).unit} over ${a(r.respread_area_m2).value} ${a(r.respread_area_m2).unit}`]);
+    rows.push([r.strip_m3 >= r.respread_m3 ? 'Topsoil left over' : 'Topsoil to buy', v(Math.abs(r.strip_m3 - r.respread_m3)).value, v(1).unit]);
+    rows.push(['Earthwork target lowered for topsoil (site average)', l(r.respread_lower_m).value, l(1).unit]);
+  }
+  if (overex_m3.value > 0) rows.push(['Over-excavated and replaced (bank)', v(overex_m3.value).value, `${v(1).unit}, ${l(overex_m.value).value} ${l(1).unit} deep; not located on the map`]);
+  if (rockDepth_m.value !== null) rows.push(['Rock in the cut (bank)', v(rock_m3.value).value, `${v(1).unit}, cut deeper than ${l(rockDepth_m.value).value} ${l(1).unit} below existing ground`]);
+  const oh = overhaulData.value;
+  if (oh && freeHaul_m.value !== null) {
+    rows.push(['Free haul distance', l(freeHaul_m.value).value, l(1).unit]);
+    rows.push(['Moved beyond free haul (bank)', v(oh.bank_m3).value, v(1).unit]);
+    rows.push(['Overhaul', overhaulUnits(oh.m3m, u).toFixed(0), u === 'us' ? 'station yards (yd3 x 100 ft)' : 'm3 x 100 m']);
+  }
   if (h) {
     rows.push(['Material', h.soil.label, `swell ${h.soil.swell.toFixed(2)}, shrink ${h.soil.shrink.toFixed(2)}`]);
     rows.push(['Reused on site (bank)', v(h.balance.reuse_bank_m3).value, v(1).unit]);
@@ -311,4 +337,7 @@ export function exportStyleCsv(style: ReportStyle): void {
 
 /** Per-volume price entered in the display unit (per cubic yard or per cubic meter), stored per cubic meter. */
 export const priceToPerM3 = (p: number | null, system: 'us' | 'metric'): number | null => (p === null ? null : system === 'us' ? m3ToYd3(1) * p : p);
+/** Overhaul price entered per station yard (or per m3 x 100 m), stored per cubic meter moved one meter. */
+export const overhaulPriceToStored = (p: number | null, system: 'us' | 'metric'): number | null => (p === null ? null : p * overhaulUnits(1, system));
+export const overhaulPriceFromStored = (p: number | null, system: 'us' | 'metric'): number | null => (p === null ? null : p / overhaulUnits(1, system));
 export const priceFromPerM3 = (p: number | null, system: 'us' | 'metric'): number | null => (p === null ? null : system === 'us' ? p / m3ToYd3(1) : p);

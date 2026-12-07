@@ -109,6 +109,10 @@ h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
 .facts { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .facts th { text-align: left; font-weight: 400; color: var(--graphite); padding: 5px 0; border-bottom: 1px solid var(--rule-soft); }
 .facts td { text-align: right; padding: 5px 0; border-bottom: 1px solid var(--rule-soft); font-weight: 500; }
+.check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin: 10px 0 4px; }
+.check input { margin-top: 3px; flex: none; }
+.fold-body h3 { font-size: 15px; font-weight: 600; margin: 16px 0 4px; }
+.fold-body > h3:first-child { margin-top: 0; }
 .facts.versus { margin: 12px 0 4px; }
 .facts.versus thead th { text-align: right; font-weight: 600; color: var(--ink); border-bottom: 1px solid var(--ink); }
 .facts.versus td + td { font-weight: 600; }

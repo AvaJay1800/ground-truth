@@ -2,6 +2,47 @@
 
 Dated notes on what was built, what went wrong, what I learned, and one clip-worthy moment per phase.
 
+## 2026-12-06 — Topsoil respread, over-excavation and rock, haul by distance
+
+David picked three more gaps from the same list: topsoil that goes back on, haul grouped by distance with free haul and overhaul, and over-excavation and rock as their own lines. The paid takeoff tools all have them. I did not find numbers on how much estimators value each one, only that they are standard and that the estimating guides warn about leaving them out.
+
+**Built**
+
+- Topsoil respread: a depth and an area. The estimate shows stripped against respread and says whether topsoil is left over or has to be bought. With "the design is finished grade" ticked, the earthwork target drops to leave room for the topsoil.
+- Over-excavation: a depth and an area of unsuitable ground dug out below the design and replaced. It adds to the fill to be made and to what leaves the site.
+- Depth to rock: splits the cut into common excavation and rock, with a price line for each.
+- Haul by distance: the on-site moves in bands, a free haul distance, and overhaul in station yards or m³ × 100 m, with an optional price.
+- All of it on the panel, the worksheet, the three reports and the summary CSV.
+- 18 new tests (104 in the app, 64 of them for the estimator).
+
+**Problems hit**
+
+- The typecheck command I had been running, `tsc -p .`, checks nothing in this project. The root config only points at two other configs. It printed nothing and exited clean while a missing import sat in `actions.ts`, and the first click on "Open the practice site" threw. The real check is `tsc -b`, which the build already runs.
+- A site with over-excavation hauls away and brings in at once. The panel was written to show one or the other, so one of the two figures was hidden until the summary was reworked.
+- The haul plan said "Brought in: 3,977" while the balance said 6,446. Both were right: the plan only knows about earth it can place on the map, and over-excavation has no location. The plan now carries a line for what is not on it.
+- Opening Little Dry Creek after working on another job kept that job's strip depth and rock depth, so the example no longer showed its published 331,390 yd³. The built-in examples now clear every adjustment when they open.
+- After several edits the worksheet still showed the old balance table. The dev server had kept stale modules. Reload before trusting the screen.
+
+**Learned**
+
+- Respread is a question about which surface the engineer drew. If it is finished grade, the dirt stops below the topsoil. If it is subgrade, respread is only a quantity to buy or stockpile. The app has to ask, so it is a checkbox with the plain reason next to it.
+- Without knowing where the lawns are, the honest way to lower the target is a site average. That gets the net right and the cut and fill split only roughly, and the panel says so.
+- Station yards are yards times stations of 100 ft. Overhaul only means something once someone states the free haul, so the app shows none until a distance is typed.
+- I left out "use a dozer under 300 ft, scrapers beyond" hints. Every source gives different breakpoints and I could not cite one.
+
+**Clip-worthy moment**
+
+Practice site, 2,344 yards to bring in and nothing leaving. Type 2 ft of over-excavation over 30,000 ft² under the pad. The summary now reads haul away 2,222 and bring in 4,814, and the truck count goes from 227 loads to 680. Bad ground under a pad triples the trucking, and the cut and fill map did not change at all.
+
+**Assumed**
+
+- Topsoil is compared yard for yard, with no shrink or swell.
+- The lowering for respread is the same everywhere on the site.
+- Over-excavated ground all leaves the site and is replaced with the same material as the rest of the fill. It is not on the map.
+- Rock lies at one depth below existing ground under the whole site. It is priced separately but trucked and balanced as the selected material.
+- Overhaul uses straight-line distances between squares and leaves out earth that crosses the gate.
+- The depths, areas and free haul used in the checks above are mine, for testing on a made-up pad. They are not from a real job.
+
 ## 2026-12-06 — Balance the site
 
 After the haul plan I looked at what the paid takeoff tools offer that this one did not, and asked David which gap to close first. He picked the smallest: tell me how far to move the design so the dirt balances.

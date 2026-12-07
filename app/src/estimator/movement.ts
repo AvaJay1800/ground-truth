@@ -166,3 +166,38 @@ export function planMoves(t: Takeoff, cell_m: number, shrink: number, gate?: { c
     avgHaul_m: within + site > 0 ? haul / (within + site) : 0, maxHaul_m: maxHaul, haul_m3m: haul,
   };
 }
+
+/** One row of the haul-by-distance table: on-site moves whose distance falls in [from, to). */
+export interface HaulBand { from_m: number; to_m: number | null; bank_m3: number; moves: number; }
+
+/** Band edges in round numbers of the display unit, in meters. */
+export const HAUL_EDGES_FT = [100, 200, 500, 1000, 2000].map((ft) => ft * 0.3048);
+export const HAUL_EDGES_M = [30, 60, 150, 300, 600];
+
+/** Earth moved on site, grouped by how far it goes. Earth leaving or arriving is not included. */
+export function haulBands(plan: MovePlan, edges_m: number[]): HaulBand[] {
+  const bands: HaulBand[] = edges_m.map((to, i) => ({ from_m: i ? edges_m[i - 1] : 0, to_m: to, bank_m3: 0, moves: 0 }));
+  bands.push({ from_m: edges_m[edges_m.length - 1] ?? 0, to_m: null, bank_m3: 0, moves: 0 });
+  for (const m of plan.moves) {
+    if (m.kind !== 'site' && m.kind !== 'within') continue;
+    const b = bands.find((x) => x.to_m === null || m.dist_m < x.to_m)!;
+    b.bank_m3 += m.bank_m3; b.moves++;
+  }
+  return bands;
+}
+
+/**
+ * Overhaul: earth moved on site farther than the free-haul distance. `bank_m3` is how much
+ * goes that far; `m3m` is volume times the distance beyond free haul, in cubic meters x meters.
+ */
+export function overhaul(plan: MovePlan, freeHaul_m: number): { bank_m3: number; m3m: number } {
+  let bank = 0, m3m = 0;
+  for (const m of plan.moves) {
+    if ((m.kind !== 'site' && m.kind !== 'within') || !(m.dist_m > freeHaul_m)) continue;
+    bank += m.bank_m3; m3m += m.bank_m3 * (m.dist_m - freeHaul_m);
+  }
+  return { bank_m3: bank, m3m };
+}
+
+/** Overhaul in the unit it is paid in: station yards (yd3 x 100 ft), or m3 x 100 m. */
+export const overhaulUnits = (m3m: number, system: 'us' | 'metric'): number => (system === 'us' ? (m3m / 0.764554857984) * (1 / 0.3048006096) / 100 : m3m / 100);

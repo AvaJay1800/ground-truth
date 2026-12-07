@@ -3,9 +3,9 @@ import { SOILS } from '../content/haulDefaults';
 import { balance, type Balance } from '../math/haul';
 import { lengthNumber, type UnitSystem } from '../math/units';
 import type { Comparison } from './compare';
-import { quantitiesAt } from './cutfill';
+import { quantitiesAt, rockCut } from './cutfill';
 import type { LoadedSurface } from './load';
-import { planMoves, type MovePlan } from './movement';
+import { HAUL_EDGES_FT, HAUL_EDGES_M, haulBands, overhaul, planMoves, type HaulBand, type MovePlan } from './movement';
 import { autoSquare, comparedExtent, squareChoices, takeoff, type Takeoff } from './takeoff';
 
 export type Slot = 'existing' | 'design';
@@ -56,9 +56,20 @@ export const tolerance_m = signal(0);
 export const raise_m = signal(0);
 /** The settings "Find the balance" last solved for, or null when the shift was typed or those settings have changed. */
 export const raiseSolvedFor = signal<string | null>(null);
-const solveKey = () => [raise_m.value, soilId.value, strip_m.value, subgrade_m.value, tolerance_m.value, cellChoice.value].join('|');
+const solveKey = () => [raise_m.value, soilId.value, strip_m.value, subgrade_m.value, tolerance_m.value, cellChoice.value, respread_m.value, respreadArea_m2.value, respreadLowers.value, overex_m.value, overexArea_m2.value].join('|');
 export const markSolved = (): void => { raiseSolvedFor.value = solveKey(); };
 export const raiseSolved = computed(() => raiseSolvedFor.value !== null && raiseSolvedFor.value === solveKey());
+/** Topsoil put back at the end: how deep, over what area (null is the whole graded area), and whether the design is finished grade. */
+export const respread_m = signal(0);
+export const respreadArea_m2 = signal<number | null>(null);
+export const respreadLowers = signal(true);
+/** Unsuitable ground dug out below the design and replaced: how deep and over what area (null is the whole graded area). */
+export const overex_m = signal(0);
+export const overexArea_m2 = signal<number | null>(null);
+/** Depth to rock below existing ground, from borings. Null means no rock is counted. */
+export const rockDepth_m = signal<number | null>(null);
+/** The haul distance the excavation price already covers. Null means overhaul is not worked out. */
+export const freeHaul_m = signal<number | null>(null);
 export const accuracy_m = signal(0.03048006096);   // 0.1 ft, a typical drone or RTK survey figure; the user sets it
 
 export const comparison = signal<Comparison | null>(null);
@@ -82,6 +93,9 @@ export const priceCut = signal<number | null>(null);
 export const priceFill = signal<number | null>(null);
 export const priceExport = signal<number | null>(null);
 export const priceImport = signal<number | null>(null);
+export const priceRock = signal<number | null>(null);
+/** Per cubic meter moved one meter beyond free haul; entered per station yard or per m3 x 100 m. */
+export const priceOverhaul = signal<number | null>(null);
 
 /** The plan sheet, or the full worksheet behind the numbers. */
 export const view = signal<'plan' | 'worksheet'>('plan');
@@ -114,6 +128,29 @@ export const movePlan = computed<MovePlan | null>(() => {
   if (!c || !t) return null;
   const soil = SOILS.find((x) => x.id === soilId.value) ?? SOILS[0];
   return planMoves(t, c.grid.cell, soil.shrink, gate.value);
+});
+
+/** Over-excavation, bank m3: depth times the area it applies to. The app does not know where it is. */
+export const overex_m3 = computed(() => {
+  const c = comparison.value;
+  if (!c || !(overex_m.value > 0)) return 0;
+  return overex_m.value * Math.min(c.result.area_m2, Math.max(0, overexArea_m2.value ?? c.result.area_m2));
+});
+/** Cut below the depth to rock, bank m3, as if rock lay at one depth under the whole site. */
+export const rock_m3 = computed(() => {
+  const c = comparison.value, d = rockDepth_m.value;
+  if (!c || d === null) return 0;
+  return rockCut(c.diff, c.grid.cell * c.grid.cell, tolerance_m.value, strip_m.value, d);
+});
+/** Earth moved on site, grouped by how far it goes. */
+export const haulByDistance = computed<HaulBand[] | null>(() => {
+  const p = movePlan.value;
+  return p ? haulBands(p, units.value === 'us' ? HAUL_EDGES_FT : HAUL_EDGES_M) : null;
+});
+/** Earth moved farther than the free-haul distance, once one is entered. */
+export const overhaulData = computed<null | { bank_m3: number; m3m: number }>(() => {
+  const p = movePlan.value, free = freeHaul_m.value;
+  return p && free !== null ? overhaul(p, free) : null;
 });
 
 /** With a what-if shift on, the quantities for the design as it is in the file, for a side-by-side. */
