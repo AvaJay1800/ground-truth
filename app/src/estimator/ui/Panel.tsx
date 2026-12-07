@@ -1,23 +1,23 @@
-// The left panel: load two surfaces, adjust a few settings, read the quantities.
+// The right-hand panel: one step of the estimate at a time, with that step's inputs and its own results.
+import type { ComponentChildren, JSX } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { SOILS, TRUCKS } from '../../content/haulDefaults';
-import { formatArea, formatLength, formatVolume, mToFt, lengthNumber } from '../../math/units';
+import { formatLength, formatVolume, mToFt, lengthNumber } from '../../math/units';
 import {
-  balanceSite, currentHaul, exportPng, exportStyleCsv, loadFile, overhaulPriceFromStored, overhaulPriceToStored, priceFromPerM3, priceToPerM3, removeSurface, reread,
+  balanceSite, currentHaul, loadFile, overhaulPriceFromStored, overhaulPriceToStored, pickTool, priceFromPerM3, priceToPerM3, removeSurface, reread,
   setLevelPad, setRaise, setSurfaceUnits,
 } from '../actions';
 import { CELL_CHOICES_FT, CELL_CHOICES_M } from '../compare';
 import { ACCEPT } from '../load';
 import { overhaulUnits } from '../movement';
 import { COLUMN_ORDER_LABEL, type ColumnOrder } from '../parse/points';
-import { stake } from '../render';
 import { UNIT_LABEL, UNIT_M, type LinearUnit } from '../surface';
 import {
   accuracy_m, asDrawn, calculating, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks, priceCut,
   priceExport, priceFill, priceImport, priceOverhaul, priceRock, freeHaul_m, haulByDistance, overex_m, overex_m3, overexArea_m2, overhaulData,
   respread_m, respreadArea_m2, respreadLowers, rockDepth_m, rock_m3, section, sectionMode, sectionStart, soilId, strip_m, subgrade_m, surfaces,
-  designAdjective, designWord, gate, gateMode, layer, movePlan, sample, sampleWords, raiseSolved, raiseWords, squareChoice, squareSizes, takeoffData, tolerance_m, truckId, units, view,
-  type ReportStyle, type Slot,
+  designAdjective, designWord, gate, gateMode, movePlan, sample, sampleWords, raiseSolved, squareChoice, squareSizes, takeoffData, tolerance_m, tool, truckId, units,
+  TOOL_ORDER, type Slot, type ToolId,
 } from '../state';
 import type { Balance } from '../../math/haul';
 import { SectionChart } from './SectionChart';
@@ -28,7 +28,24 @@ const SLOT_TEXT: Record<Slot, { title: string; hint: string }> = {
   design: { title: 'Design surface', hint: 'The site as it will be: finished grade or subgrade exported from Civil 3D, Trimble Business Center or similar.' },
 };
 
-function SurfaceSlot({ slot, step }: { slot: Slot; step: number }) {
+/** What each step is called and what it is for. The rail and the panel header both read this. */
+export const TOOLS: Record<ToolId, { title: string; purpose: string }> = {
+  surfaces: { title: 'Surfaces', purpose: 'The ground as it is, and the ground as designed.' },
+  topsoil: { title: 'Topsoil and paving', purpose: 'What sits between the surfaces in your files and the dirt you move.' },
+  soil: { title: 'Soil and rock', purpose: 'What the geotechnical report says about the ground.' },
+  balance: { title: 'Balance', purpose: 'How far the design would have to move for the cut to make the fill.' },
+  haul: { title: 'Haul', purpose: 'Which cut feeds which fill, and how far it goes.' },
+  trucks: { title: 'Trucks', purpose: 'What leaves or arrives by road, in loads and days.' },
+  price: { title: 'Price', purpose: 'Your unit prices against these quantities.' },
+  section: { title: 'Section', purpose: 'Existing ground against the design along a line you draw.' },
+};
+
+/** Longer explanation that stays folded, so the step fits the screen until someone asks for it. */
+function More({ label, children }: { label: string; children: ComponentChildren }) {
+  return <details class="more"><summary>{label}</summary><div>{children}</div></details>;
+}
+
+function SurfaceSlot({ slot }: { slot: Slot }) {
   const s = surfaces[slot].value, busy = loading[slot].value, err = loadError[slot].value;
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -39,8 +56,8 @@ function SurfaceSlot({ slot, step }: { slot: Slot; step: number }) {
   const existing = surfaces.existing.value;
 
   return (
-    <section class="step">
-      <h2><span class="num" aria-hidden="true">{step}</span>{slot === 'design' && designWord.value === 'As built' ? 'As-built surface' : SLOT_TEXT[slot].title}</h2>
+    <section class="slot">
+      <h3>{slot === 'design' && designWord.value === 'As built' ? 'As-built surface' : SLOT_TEXT[slot].title}</h3>
       {!s && (
         <div class={`drop ${over ? 'over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
           <p>{SLOT_TEXT[slot].hint}</p>
@@ -65,9 +82,8 @@ function SurfaceSlot({ slot, step }: { slot: Slot; step: number }) {
             <b>{s.fileName}</b>
             <button type="button" class="link" onClick={() => removeSurface(slot)}>Remove</button>
           </div>
-          <p class="detail">{s.format === 'Flat' ? s.detail : `${s.format}. ${s.detail}.`}</p>
           <p class="detail">
-            Elevations {formatLength(s.surface.zMin * UNIT_M[s.vUnit], u, 1).value} to {formatLength(s.surface.zMax * UNIT_M[s.vUnit], u, 1).value} {u === 'us' ? 'ft' : 'm'}.
+            {s.format === 'Flat' ? s.detail : `${s.format}. ${s.detail}.`} Elevations {formatLength(s.surface.zMin * UNIT_M[s.vUnit], u, 1).value} to {formatLength(s.surface.zMax * UNIT_M[s.vUnit], u, 1).value} {u === 'us' ? 'ft' : 'm'}.
           </p>
           {s.choices && (
             <label class="field">Surface in this file
@@ -84,6 +100,8 @@ function SurfaceSlot({ slot, step }: { slot: Slot; step: number }) {
             </label>
           )}
           {s.format !== 'Flat' && (
+            <details class="more inline" open={s.unitsAssumed}>
+            <summary>Units: {UNIT_LABEL[s.hUnit]}{s.vUnit !== s.hUnit ? `, elevations in ${UNIT_LABEL[s.vUnit]}` : ''}{s.unitsAssumed ? ' (assumed)' : ''}</summary>
             <div class={`units ${s.unitsAssumed ? 'assumed' : ''}`}>
               <label class="field">Horizontal units
                 <select value={s.hUnit} onChange={(e) => setSurfaceUnits(slot, (e.target as HTMLSelectElement).value as LinearUnit, s.vUnit)}>
@@ -97,6 +115,7 @@ function SurfaceSlot({ slot, step }: { slot: Slot; step: number }) {
               </label>
               {s.unitsAssumed && <p class="warn">{s.unitsNote ?? 'This file does not state its units. Feet were assumed; change them if that is wrong.'}</p>}
             </div>
+            </details>
           )}
           {s.notes.filter((n) => !/does not state/.test(n)).map((n) => <p class="note" key={n}>{n}</p>)}
         </div>
@@ -141,143 +160,6 @@ function AreaField({ label, value, onChange, whole_m2, hint }: { label: string; 
   );
 }
 
-function Settings() {
-  const u = units.value, c = comparison.value;
-  const choices = u === 'us' ? CELL_CHOICES_FT.map((f) => ({ m: f * 0.3048, label: `${f} ft` })) : CELL_CHOICES_M.map((m) => ({ m, label: `${m} m` }));
-  const used = c ? formatLength(c.grid.cell, u, 2) : null;
-  return (
-    <details class="fold">
-      <summary>Adjustments<span>{[strip_m.value > 0 ? 'stripping' : '', respread_m.value > 0 ? 'respread' : '', subgrade_m.value > 0 ? 'slab section' : '', overex_m.value > 0 ? 'over-excavation' : '', rockDepth_m.value !== null ? 'rock' : '', cellChoice.value ? 'custom grid' : ''].filter(Boolean).join(', ') || 'none applied'}</span></summary>
-      <div class="fold-body">
-        <h3>Topsoil</h3>
-        <div class="fields">
-          <LengthField label="Strip depth" value={strip_m.value} onChange={(m) => (strip_m.value = m)} step={0.1} hint="Removed over the whole graded area before cut and fill are measured." />
-          <LengthField label="Respread depth" value={respread_m.value} onChange={(m) => (respread_m.value = m)} step={0.1} hint="Topsoil put back on lawns and planting at the end." />
-        </div>
-        {respread_m.value > 0 && c && (
-          <>
-            <AreaField label="Respread over" value={respreadArea_m2.value} onChange={(m2) => (respreadArea_m2.value = m2)} whole_m2={c.result.area_m2} hint="The landscaped area. Leave blank if topsoil goes back everywhere." />
-            <label class="check">
-              <input type="checkbox" checked={respreadLowers.value} onChange={(e) => (respreadLowers.value = (e.target as HTMLInputElement).checked)} />
-              The design is finished grade, so earthwork stops below the topsoil
-            </label>
-            {respreadLowers.value && (
-              <p class="hint">The app does not know where the landscaped areas are, so the earthwork target is lowered by the same {lengthNumber(c.result.respread_lower_m, u, 2)} {u === 'us' ? 'ft' : 'm'} everywhere: the respread depth times the share of the site that gets it. The net is close; the split between cut and fill is approximate.</p>
-            )}
-          </>
-        )}
-        <h3>Below the design</h3>
-        <div class="fields">
-          <LengthField label="Pavement or slab section" value={subgrade_m.value} onChange={(m) => (subgrade_m.value = m)} step={0.1} hint="If the design is finished grade, earthwork stops this far below it." />
-          <LengthField label="Over-excavate and replace" value={overex_m.value} onChange={(m) => (overex_m.value = m)} step={0.5} hint="Unsuitable ground dug out below the design and replaced with compacted fill." />
-        </div>
-        {overex_m.value > 0 && c && (
-          <AreaField label="Over-excavate over" value={overexArea_m2.value} onChange={(m2) => (overexArea_m2.value = m2)} whole_m2={c.result.area_m2} hint="Usually the building pad. Counted as hauled away and replaced yard for yard; it is not placed on the map." />
-        )}
-        <OptionalLengthField label="Depth to rock" value={rockDepth_m.value} onChange={(m) => (rockDepth_m.value = m)} step={0.5} hint="From the borings. Cut deeper than this below existing ground is counted as rock, as if rock lay at one depth under the whole site." />
-        <h3>Accuracy</h3>
-        <div class="fields">
-          <LengthField label="Surface accuracy" value={accuracy_m.value} onChange={(m) => (accuracy_m.value = m)} step={0.05} hint="How far off the surveys may be. Sets the plus-or-minus on every volume." />
-          <LengthField label="Ignore differences under" value={tolerance_m.value} onChange={(m) => (tolerance_m.value = m)} step={0.05} hint="Treat anything smaller as on grade." />
-        </div>
-        <label class="field">Grid cell
-          <select value={cellChoice.value === null ? 'auto' : String(cellChoice.value)} onChange={(e) => { const v = (e.target as HTMLSelectElement).value; cellChoice.value = v === 'auto' ? null : Number(v); }}>
-            <option value="auto">Automatic{used && cellChoice.value === null ? ` (${Number(used.value)} ${used.unit})` : ''}</option>
-            {choices.map((k) => <option value={String(k.m)} key={k.label}>{k.label}</option>)}
-          </select>
-          <span class="hint">Both surfaces are sampled on one grid and the difference is summed cell by cell. Smaller cells follow slopes more closely and take longer.{c?.cellLimited ? ' The automatic size was limited to keep the grid under 2.5 million cells.' : ''}</span>
-        </label>
-      </div>
-    </details>
-  );
-}
-
-/** What is left to haul once the cut has made what fill it can. */
-function haulWords(b: Balance, u: 'us' | 'metric'): string {
-  const v = (m3: number) => `${formatVolume(m3, u).value} ${formatVolume(1, u).unit}`;
-  const parts: string[] = [];
-  if (formatVolume(b.surplus_bank_m3, u).value !== '0') parts.push(`${v(b.surplus_bank_m3)} to haul away`);
-  if (formatVolume(b.borrow_bank_m3, u).value !== '0') parts.push(`${v(b.borrow_bank_m3)} to bring in`);
-  return parts.join(', ') || 'nothing to haul';
-}
-
-/** A what-if: move the whole design up or down until the cut makes the fill. */
-function BalanceFold() {
-  const c = comparison.value, h = currentHaul(), u = units.value, d = surfaces.design.value, drawn = asDrawn.value;
-  // The as-built example has no design to move.
-  if (!c || !h || !d || sample.value === 'westminster') return null;
-  const lu = u === 'us' ? 'ft' : 'm';
-  const v = (m3: number) => formatVolume(m3, u).value;
-  const shown = u === 'us' ? mToFt(c.raise_m) : c.raise_m;
-  const padAt = d.format === 'Flat' ? d.surface.zMin * UNIT_M[d.vUnit] + c.raise_m : null;
-  return (
-    <details class="fold">
-      <summary>Balance the site<span>{raiseWords.value ? `What-if: design ${raiseWords.value}, ${haulWords(h.balance, u)}` : `As drawn: ${haulWords(h.balance, u)}`}</span></summary>
-      <div class="fold-body">
-        <p class="hint">How far would the whole design have to rise or drop for the cut to make the fill? Worked out after compaction, with the shrink of the material you picked ({h.soil.shrink.toFixed(2)}).</p>
-        <div class="row">
-          <button type="button" class="btn primary" onClick={balanceSite} disabled={calculating.value}>Find the balance</button>
-          {c.raise_m !== 0 && <button type="button" class="link" onClick={() => setRaise(0)}>Back to the design as drawn</button>}
-        </div>
-        <label class="field">Or set it yourself: raise (+) or lower (−) the design ({lu})
-          <input type="number" step={u === 'us' ? 0.05 : 0.01} value={Number(shown.toFixed(3))} onChange={(e) => { const x = Number((e.target as HTMLInputElement).value); setRaise((Number.isFinite(x) ? x : 0) * (u === 'us' ? FT : 1)); }} />
-        </label>
-        {drawn && (
-          <table class="facts versus">
-            <thead><tr><th></th><th>As drawn</th><th>{c.raise_m > 0 ? 'Raised' : 'Lowered'} {lengthNumber(Math.abs(c.raise_m), u, u === 'us' ? 2 : 3)} {lu}</th></tr></thead>
-            <tbody>
-              <tr><th>Cut, bank {formatVolume(1, u).unit}</th><td>{v(drawn.cut_m3)}</td><td>{v(c.result.cut_m3)}</td></tr>
-              <tr><th>Fill, {formatVolume(1, u).unit}</th><td>{v(drawn.fill_m3)}</td><td>{v(c.result.fill_m3)}</td></tr>
-              <tr><th>Haul away, bank</th><td>{v(drawn.balance.surplus_bank_m3)}</td><td>{v(h.balance.surplus_bank_m3)}</td></tr>
-              <tr><th>Bring in, bank</th><td>{v(drawn.balance.borrow_bank_m3)}</td><td>{v(h.balance.borrow_bank_m3)}</td></tr>
-            </tbody>
-          </table>
-        )}
-        {c.raise_m !== 0 && raiseSolved.value && haulWords(h.balance, u) !== 'nothing to haul' && <p class="hint">Design elevations move in steps of {u === 'us' ? '0.01 ft' : '1 mm'}, so the nearest step can leave a little to haul.</p>}
-        {padAt !== null && c.raise_m !== 0 && <p class="note">That puts the level pad at elevation {lengthNumber(padAt, u, 2)} {lu}.</p>}
-        {h.unsuitable_m3 > 0 && <p class="hint">The {formatVolume(h.unsuitable_m3, u).value} {formatVolume(1, u).unit} of over-excavated ground leaves the site whatever the design elevation, so it stays in the haul away.</p>}
-        {c.raise_m !== 0 && <p class="note sample">Everything on this page now describes the shifted design, and the sheet, the reports and the exports say so.</p>}
-        <p class="note">This moves every design elevation by the same amount. Slopes that tie into existing ground, drainage and utilities would all have to be redesigned to match, so it is a number to take to the engineer, not one to build from.</p>
-      </div>
-    </details>
-  );
-}
-
-function Quantities() {
-  const c = comparison.value, u = units.value;
-  if (!c) return null;
-  const r = c.result;
-  const v = (m3: number) => formatVolume(m3, u);
-  const area = formatArea(r.area_m2, u);
-  const surplus = r.net_m3 < 0;
-  return (
-    <section class="step quantities" aria-live="polite">
-      <h2><span class="num" aria-hidden="true">3</span>Quantities</h2>
-      <div class="qty">
-        <div class="q cut"><span class="k">Cut</span><span class="v">{v(r.cut_m3).value}</span><span class="u">{v(1).unit} ± {v(r.cut_pm_m3).value}</span></div>
-        <div class="q fill"><span class="k">Fill</span><span class="v">{v(r.fill_m3).value}</span><span class="u">{v(1).unit} ± {v(r.fill_pm_m3).value}</span></div>
-        <div class="q net"><span class="k">{surplus ? 'Net surplus' : 'Net shortfall'}</span><span class="v">{v(Math.abs(r.net_m3)).value}</span><span class="u">{v(1).unit} {surplus ? 'more cut than fill' : 'more fill than cut'}</span></div>
-      </div>
-      <table class="facts">
-        <tbody>
-          <tr><th>Graded area</th><td>{area.value} {area.unit}</td></tr>
-          <tr><th>Deepest cut</th><td>{stake(-r.max_cut_m, u)} {u === 'us' ? 'ft' : 'm'}</td></tr>
-          <tr><th>Deepest fill</th><td>{stake(r.max_fill_m, u)} {u === 'us' ? 'ft' : 'm'}</td></tr>
-          {r.strip_m3 > 0 && <tr><th>Topsoil stripped</th><td>{v(r.strip_m3).value} {v(1).unit}</td></tr>}
-          {r.respread_m3 > 0 && <tr><th>Topsoil respread</th><td>{v(r.respread_m3).value} {v(1).unit}</td></tr>}
-          {r.respread_m3 > 0 && <tr><th>{r.strip_m3 >= r.respread_m3 ? 'Topsoil left over' : 'Topsoil to buy'}</th><td>{v(Math.abs(r.strip_m3 - r.respread_m3)).value} {v(1).unit}</td></tr>}
-          {overex_m3.value > 0 && <tr><th>Over-excavated and replaced</th><td>{v(overex_m3.value).value} {v(1).unit}</td></tr>}
-          {rockDepth_m.value !== null && <tr><th>Rock in the cut</th><td>{v(rock_m3.value).value} {v(1).unit}</td></tr>}
-        </tbody>
-      </table>
-      <p class="note">Bank volumes, as the ground sits, before swell or compaction. The ± applies your surface accuracy to every cell that counted, so it is cautious.</p>
-      <button type="button" class="link" onClick={() => (view.value = 'worksheet')}>See how these were worked out</button>
-      {sampleWords.value && <p class="note sample">{sampleWords.value.long}</p>}
-      {sample.value && <SampleFiles />}
-    </section>
-  );
-}
-
 /** The example's own files, so a visitor can load them the way they would load their own. */
 const SAMPLE_FILES = {
   westminster: [
@@ -302,223 +184,337 @@ export function SampleFiles({ which }: { which?: keyof typeof SAMPLE_FILES }) {
   );
 }
 
-/** Earth moved on site by how far it goes, and what is beyond the free-haul distance. */
-function HaulDistance() {
-  const bands = haulByDistance.value, oh = overhaulData.value, u = units.value;
-  if (!bands) return null;
-  const lu = u === 'us' ? 'ft' : 'm';
-  const len = (m: number) => lengthNumber(m, u, 0);
+function PriceField({ label, sig }: { label: string; sig: { value: number | null } }) {
+  const u = units.value;
+  const shown = priceFromPerM3(sig.value, u);
+  return (
+    <label class="field">{label}
+      <input type="number" min="0" step="0.25" aria-label={`${label}, per ${u === 'us' ? 'cubic yard' : 'cubic meter'}`} placeholder="your price" value={shown === null ? '' : Number(shown.toFixed(2))} onChange={(e) => { const t = (e.target as HTMLInputElement).value; sig.value = t === '' ? null : priceToPerM3(Math.max(0, Number(t)), u); }} />
+    </label>
+  );
+}
+
+/** What is left to haul once the cut has made what fill it can. */
+export function haulWords(b: Balance, u: 'us' | 'metric'): string {
   const v = (m3: number) => `${formatVolume(m3, u).value} ${formatVolume(1, u).unit}`;
-  const used = bands.filter((b) => b.bank_m3 > 0);
+  const parts: string[] = [];
+  if (formatVolume(b.surplus_bank_m3, u).value !== '0') parts.push(`${v(b.surplus_bank_m3)} to haul away`);
+  if (formatVolume(b.borrow_bank_m3, u).value !== '0') parts.push(`${v(b.borrow_bank_m3)} to bring in`);
+  return parts.join(', ') || 'nothing to haul';
+}
+
+function SurfacesPanel() {
+  const c = comparison.value, u = units.value;
+  const empty = !surfaces.existing.value && !surfaces.design.value;
+  const choices = u === 'us' ? CELL_CHOICES_FT.map((f) => ({ m: f * 0.3048, label: `${f} ft` })) : CELL_CHOICES_M.map((m) => ({ m, label: `${m} m` }));
+  const used = c ? formatLength(c.grid.cell, u, 2) : null;
+  const lu = u === 'us' ? 'ft' : 'm';
   return (
     <>
-      <h3>Haul by distance</h3>
-      {used.length > 0 ? (
-        <table class="facts">
-          <tbody>
-            {used.map((b) => <tr key={b.from_m}><th>{b.to_m === null ? `Over ${len(b.from_m)} ${lu}` : b.from_m === 0 ? `Under ${len(b.to_m)} ${lu}` : `${len(b.from_m)} to ${len(b.to_m)} ${lu}`}</th><td>{v(b.bank_m3)}</td></tr>)}
-          </tbody>
-        </table>
-      ) : <p class="hint">Nothing moves on site.</p>}
-      <OptionalLengthField label="Free haul distance" value={freeHaul_m.value} onChange={(m) => (freeHaul_m.value = m)} step={50} placeholder="not set" hint="The haul your excavation price already covers. Earth moved farther is overhaul." />
-      {oh && (
-        <ul class="balance">
-          <li>Moved beyond free haul: <b>{v(oh.bank_m3)}</b> bank.</li>
-          <li>Overhaul: <b>{Math.round(overhaulUnits(oh.m3m, u)).toLocaleString('en-US')}</b> {u === 'us' ? 'station yards (yd³ × 100 ft)' : 'm³ × 100 m'}.</li>
-        </ul>
+      {empty && <p class="hint lead">Load both and you get a cut and fill map and the quantities, with nothing uploaded anywhere.</p>}
+      <SurfaceSlot slot="existing" />
+      <SurfaceSlot slot="design" />
+      {!c && compareError.value && surfaces.existing.value && surfaces.design.value && <p class="error" role="alert">{compareError.value}</p>}
+      {sampleWords.value && <p class="note sample">{sampleWords.value.long}</p>}
+      {sample.value && <More label="Load these files yourself"><SampleFiles /></More>}
+      {c && (
+        <More label={`Accuracy and grid: ± ${lengthNumber(accuracy_m.value, u, 2)} ${lu}${tolerance_m.value > 0 ? `, ignoring under ${lengthNumber(tolerance_m.value, u, 2)} ${lu}` : ''}, ${used ? `${Number(used.value)} ${used.unit}` : ''} cells`}>
+          <div class="fields">
+            <LengthField label="Surface accuracy" value={accuracy_m.value} onChange={(m) => (accuracy_m.value = m)} step={0.05} hint="How far off the surveys may be. Sets the plus-or-minus on every volume." />
+            <LengthField label="Ignore differences under" value={tolerance_m.value} onChange={(m) => (tolerance_m.value = m)} step={0.05} hint="Treat anything smaller as on grade." />
+          </div>
+          <label class="field">Grid cell
+            <select value={cellChoice.value === null ? 'auto' : String(cellChoice.value)} onChange={(e) => { const v = (e.target as HTMLSelectElement).value; cellChoice.value = v === 'auto' ? null : Number(v); }}>
+              <option value="auto">Automatic{used && cellChoice.value === null ? ` (${Number(used.value)} ${used.unit})` : ''}</option>
+              {choices.map((k) => <option value={String(k.m)} key={k.label}>{k.label}</option>)}
+            </select>
+            <span class="hint">Both surfaces are sampled on one grid and the difference is summed cell by cell. Smaller cells follow slopes more closely and take longer.{c.cellLimited ? ' The automatic size was limited to keep the grid under 2.5 million cells.' : ''}</span>
+          </label>
+        </More>
       )}
     </>
   );
 }
 
-function MovementFold() {
+function TopsoilPanel() {
+  const c = comparison.value!, u = units.value, r = c.result;
+  const v = (m3: number) => `${formatVolume(m3, u).value} ${formatVolume(1, u).unit}`;
+  return (
+    <>
+      <div class="fields">
+        <LengthField label="Strip depth" value={strip_m.value} onChange={(m) => (strip_m.value = m)} step={0.1} hint="Topsoil removed over the whole graded area before cut and fill are measured." />
+        <LengthField label="Respread depth" value={respread_m.value} onChange={(m) => (respread_m.value = m)} step={0.1} hint="Topsoil put back on lawns and planting at the end." />
+      </div>
+      {respread_m.value > 0 && (
+        <>
+          <AreaField label="Respread over" value={respreadArea_m2.value} onChange={(m2) => (respreadArea_m2.value = m2)} whole_m2={r.area_m2} hint="The landscaped area. Leave blank if topsoil goes back everywhere." />
+          <label class="check">
+            <input type="checkbox" checked={respreadLowers.value} onChange={(e) => (respreadLowers.value = (e.target as HTMLInputElement).checked)} />
+            The design is finished grade, so earthwork stops below the topsoil
+          </label>
+          {respreadLowers.value && (
+            <More label={`Earthwork target lowered ${lengthNumber(r.respread_lower_m, u, 2)} ${u === 'us' ? 'ft' : 'm'} everywhere`}>
+              <p class="hint">The app does not know where the landscaped areas are, so it lowers the target by the same amount everywhere: the respread depth times the share of the site that gets it. The net is close; the split between cut and fill is approximate.</p>
+            </More>
+          )}
+        </>
+      )}
+      <LengthField label="Pavement or slab section" value={subgrade_m.value} onChange={(m) => (subgrade_m.value = m)} step={0.1} hint="If the design is finished grade, earthwork stops this far below it." />
+      {(r.strip_m3 > 0 || r.respread_m3 > 0) && (
+        <table class="facts">
+          <tbody>
+            {r.strip_m3 > 0 && <tr><th>Topsoil stripped</th><td>{v(r.strip_m3)}</td></tr>}
+            {r.respread_m3 > 0 && <tr><th>Topsoil respread</th><td>{v(r.respread_m3)}</td></tr>}
+            {r.respread_m3 > 0 && <tr class="total"><th>{r.strip_m3 >= r.respread_m3 ? 'Topsoil left over' : 'Topsoil to buy'}</th><td>{v(Math.abs(r.strip_m3 - r.respread_m3))}</td></tr>}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
+function SoilPanel() {
+  const c = comparison.value!, h = currentHaul(), u = units.value;
+  const v = (m3: number) => `${formatVolume(m3, u).value} ${formatVolume(1, u).unit}`;
+  return (
+    <>
+      <label class="field">Material
+        <select value={soilId.value} onChange={(e) => (soilId.value = (e.target as HTMLSelectElement).value)}>
+          {SOILS.map((s) => <option value={s.id} key={s.id}>{s.label}</option>)}
+        </select>
+        {h && <span class="hint">Swell {h.soil.swell.toFixed(2)}, shrink {h.soil.shrink.toFixed(2)}. {h.soil.source}</span>}
+      </label>
+      <div class="field-group">
+        <div class="fields">
+          <LengthField label="Over-excavate" value={overex_m.value} onChange={(m) => (overex_m.value = m)} step={0.5} />
+          <AreaField label="Over an area of" value={overexArea_m2.value} onChange={(m2) => (overexArea_m2.value = m2)} whole_m2={c.result.area_m2} />
+        </div>
+        <span class="hint">Unsuitable ground dug out below the design and replaced with compacted fill, usually under the building pad. It is hauled away and replaced yard for yard, and it is not placed on the map.</span>
+      </div>
+      <OptionalLengthField label="Depth to rock" value={rockDepth_m.value} onChange={(m) => (rockDepth_m.value = m)} step={0.5} hint="From the borings. Cut deeper than this below existing ground counts as rock, as if rock lay at one depth under the whole site." />
+      {(overex_m3.value > 0 || rockDepth_m.value !== null) && (
+        <table class="facts">
+          <tbody>
+            {overex_m3.value > 0 && <tr><th>Over-excavated and replaced</th><td>{v(overex_m3.value)}</td></tr>}
+            {rockDepth_m.value !== null && <tr><th>Rock in the cut</th><td>{v(rock_m3.value)}</td></tr>}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
+/** A what-if: move the whole design up or down until the cut makes the fill. */
+function BalancePanel() {
+  const c = comparison.value!, h = currentHaul(), u = units.value, d = surfaces.design.value, drawn = asDrawn.value;
+  // The as-built example has no design to move.
+  if (sample.value === 'westminster') return <p class="hint lead">This example compares two surveys, so there is no design to move. Open the practice site, or load a design of your own, to try it.</p>;
+  if (!h || !d) return null;
+  const lu = u === 'us' ? 'ft' : 'm';
+  const v = (m3: number) => formatVolume(m3, u).value;
+  const shown = u === 'us' ? mToFt(c.raise_m) : c.raise_m;
+  const padAt = d.format === 'Flat' ? d.surface.zMin * UNIT_M[d.vUnit] + c.raise_m : null;
+  return (
+    <>
+      <div class="row">
+        <button type="button" class="btn primary" onClick={balanceSite} disabled={calculating.value}>Find the balance</button>
+        {c.raise_m !== 0 && <button type="button" class="link" onClick={() => setRaise(0)}>Back to the design as drawn</button>}
+      </div>
+      <label class="field">Or set it yourself: raise (+) or lower (−) the design ({lu})
+        <input type="number" step={u === 'us' ? 0.05 : 0.01} value={Number(shown.toFixed(3))} onChange={(e) => { const x = Number((e.target as HTMLInputElement).value); setRaise((Number.isFinite(x) ? x : 0) * (u === 'us' ? FT : 1)); }} />
+      </label>
+      {drawn ? (
+        <table class="facts versus">
+          <thead><tr><th></th><th>As drawn</th><th>{c.raise_m > 0 ? 'Raised' : 'Lowered'} {lengthNumber(Math.abs(c.raise_m), u, u === 'us' ? 2 : 3)} {lu}</th></tr></thead>
+          <tbody>
+            <tr><th>Cut, bank {formatVolume(1, u).unit}</th><td>{v(drawn.cut_m3)}</td><td>{v(c.result.cut_m3)}</td></tr>
+            <tr><th>Fill, {formatVolume(1, u).unit}</th><td>{v(drawn.fill_m3)}</td><td>{v(c.result.fill_m3)}</td></tr>
+            <tr><th>Haul away, bank</th><td>{v(drawn.balance.surplus_bank_m3)}</td><td>{v(h.balance.surplus_bank_m3)}</td></tr>
+            <tr><th>Bring in, bank</th><td>{v(drawn.balance.borrow_bank_m3)}</td><td>{v(h.balance.borrow_bank_m3)}</td></tr>
+          </tbody>
+        </table>
+      ) : <p class="note">As drawn: {haulWords(h.balance, u)}.</p>}
+      {padAt !== null && c.raise_m !== 0 && <p class="note">That puts the level pad at elevation {lengthNumber(padAt, u, 2)} {lu}.</p>}
+      {c.raise_m !== 0 && <p class="note sample">A what-if. Everything on this page now describes the shifted design, and the sheet, the reports and the exports say so.</p>}
+      <More label="What this does and does not do">
+        <p class="hint">Worked out after compaction, with the shrink of the material picked under Soil and rock ({h.soil.shrink.toFixed(2)}). Every design elevation moves by the same amount, so tie-in slopes, drainage and utilities would all have to be redesigned to match. Take the number to the engineer; do not build from it.</p>
+        {c.raise_m !== 0 && raiseSolved.value && haulWords(h.balance, u) !== 'nothing to haul' && <p class="hint">Design elevations move in steps of {u === 'us' ? '0.01 ft' : '1 mm'}, so the nearest step can leave a little to haul.</p>}
+        {h.unsuitable_m3 > 0 && <p class="hint">The {formatVolume(h.unsuitable_m3, u).value} {formatVolume(1, u).unit} of over-excavated ground leaves the site whatever the design elevation, so it stays in the haul away.</p>}
+      </More>
+    </>
+  );
+}
+
+function HaulPanel() {
   const t = takeoffData.value, plan = movePlan.value, sizes = squareSizes.value, u = units.value;
-  if (!t || !plan || !sizes) return null;
+  const bands = haulByDistance.value, oh = overhaulData.value;
+  if (!t || !plan || !sizes) return <p class="hint lead">There is no cut or fill to move yet.</p>;
   const lu = u === 'us' ? 'ft' : 'm';
   const len = (m: number) => `${lengthNumber(m, u, 0)} ${lu}`;
   const v = (m3: number) => `${formatVolume(m3, u).value} ${formatVolume(1, u).unit}`;
-  const count = t.squares.filter((q) => q.cells).length;
-  const show = (sheet: 'takeoff' | 'haul') => { layer.value = sheet; view.value = 'plan'; };
+  const used = (bands ?? []).filter((b) => b.bank_m3 > 0);
   return (
-    <details class="fold">
-      <summary>Squares and earth movement<span>{count.toLocaleString('en-US')} squares of {len(t.size_m)}, average haul {len(plan.avgHaul_m)}</span></summary>
-      <div class="fold-body">
-        <p class="hint">The site is cut into squares. Each square uses its own cut first; the rest goes to the squares that are short by the shortest total haul.</p>
+    <>
+      <div class="fields">
         <label class="field">Square size
           <select value={squareChoice.value === null ? 'auto' : String(squareChoice.value)} onChange={(e) => { const x = (e.target as HTMLSelectElement).value; squareChoice.value = x === 'auto' ? null : Number(x); }}>
             <option value="auto">Automatic ({len(sizes.auto)})</option>
             {sizes.choices.map((m) => <option value={String(m)} key={m}>{len(m)}</option>)}
           </select>
         </label>
-        <ul class="balance">
-          <li>Moved on site: <b>{v(plan.reuse_bank_m3)}</b> bank, an average of <b>{len(plan.avgHaul_m)}</b>.</li>
-          {plan.site_bank_m3 > 0 && <li>Longest move between squares: <b>{len(plan.maxHaul_m)}</b>.</li>}
-          {plan.out_bank_m3 > 0 && <li>Leaves the site: <b>{v(plan.out_bank_m3)}</b> bank.</li>}
-          {plan.in_bank_m3 > 0 && <li>Brought in: <b>{v(plan.in_bank_m3)}</b> bank.</li>}
-          {overex_m3.value > 0 && <li>Not on this plan: <b>{v(overex_m3.value)}</b> over-excavated, hauled away and replaced with fill.</li>}
-        </ul>
-        <HaulDistance />
-        <h3>Site gate</h3>
-        <p class="hint">{gate.value ? 'Earth leaving or arriving is routed to the gate you placed.' : 'Mark where trucks enter and leave, and the plan will route surplus and imported fill through it.'}</p>
-        <div class="row">
-          <button type="button" class={`btn ${gateMode.value ? 'flag' : ''}`} aria-pressed={gateMode.value} onClick={() => { gateMode.value = !gateMode.value; if (gateMode.value) show('haul'); }}>
-            {gateMode.value ? 'Cancel' : gate.value ? 'Move the gate' : 'Place the gate'}
-          </button>
-          {gate.value && <button type="button" class="link" onClick={() => (gate.value = null)}>Remove</button>}
-        </div>
-        <div class="row see">
-          <button type="button" class="btn" onClick={() => show('takeoff')}>Show the takeoff grid</button>
-          <button type="button" class="btn" onClick={() => show('haul')}>Show the haul plan</button>
-        </div>
-        <p class="note">Distances are straight lines between the center of the cut in one square and the center of the fill in another. Real haul roads are longer.{overex_m3.value > 0 ? ' Over-excavation is not on this plan, because the app does not know where it is.' : ''}</p>
+        <OptionalLengthField label="Free haul distance" value={freeHaul_m.value} onChange={(m) => (freeHaul_m.value = m)} step={50} placeholder="not set" />
       </div>
-    </details>
+      <table class="facts">
+        <tbody>
+          <tr><th>Moved on site</th><td>{v(plan.reuse_bank_m3)}</td></tr>
+          <tr><th>Average haul{plan.site_bank_m3 > 0 ? ', longest' : ''}</th><td>{len(plan.avgHaul_m)}{plan.site_bank_m3 > 0 ? `, ${len(plan.maxHaul_m)}` : ''}</td></tr>
+          {used.map((b) => <tr class="sub" key={b.from_m}><th>{b.to_m === null ? `Over ${len(b.from_m)}` : b.from_m === 0 ? `Under ${len(b.to_m)}` : `${lengthNumber(b.from_m, u, 0)} to ${len(b.to_m)}`}</th><td>{v(b.bank_m3)}</td></tr>)}
+          {oh && <tr><th>Beyond free haul</th><td>{v(oh.bank_m3)}</td></tr>}
+          {oh && <tr><th>Overhaul, {u === 'us' ? 'station yards' : 'm³ × 100 m'}</th><td>{Math.round(overhaulUnits(oh.m3m, u)).toLocaleString('en-US')}</td></tr>}
+          {plan.out_bank_m3 > 0 && <tr><th>Leaves the site</th><td>{v(plan.out_bank_m3)}</td></tr>}
+          {plan.in_bank_m3 > 0 && <tr><th>Brought in</th><td>{v(plan.in_bank_m3)}</td></tr>}
+          {overex_m3.value > 0 && <tr><th>Over-excavation, not on this plan</th><td>{v(overex_m3.value)}</td></tr>}
+        </tbody>
+      </table>
+      <div class="row gate">
+        <button type="button" class={`btn ${gateMode.value ? 'flag' : ''}`} aria-pressed={gateMode.value} onClick={() => (gateMode.value = !gateMode.value)}>
+          {gateMode.value ? 'Cancel' : gate.value ? 'Move the gate' : 'Place the site gate'}
+        </button>
+        {gate.value && <button type="button" class="link" onClick={() => (gate.value = null)}>Remove</button>}
+      </div>
+      <p class="hint">{gate.value ? 'Earth leaving or arriving is routed to the gate you placed.' : 'Mark where trucks enter and leave, and surplus and imported fill are routed through it.'}</p>
+      <More label="How this is worked out">
+        <p class="hint">The site is cut into {t.squares.filter((q) => q.cells).length.toLocaleString('en-US')} squares of {len(t.size_m)}. Each square uses its own cut first; the rest goes to the squares that are short by the least total of volume times distance. All volumes are bank. Free haul is the distance your excavation price already covers; earth moved farther is overhaul, in {u === 'us' ? 'station yards (yd³ × 100 ft)' : 'm³ × 100 m'}.</p>
+        <p class="hint">Distances are straight lines between the center of the cut in one square and the center of the fill in another. Real haul roads are longer.{overex_m3.value > 0 ? ' Over-excavation is not on this plan, because the app does not know where it is.' : ''}</p>
+      </More>
+    </>
   );
 }
 
-const STYLES: Array<{ id: ReportStyle; name: string; who: string }> = [
-  { id: 'bid', name: 'Bid summary', who: 'For pricing the job. Quantities with their range, adjustments, balance, trucks and cost on the cut and fill map.' },
-  { id: 'takeoff', name: 'Takeoff worksheet', who: 'For checking the numbers. Cut and fill in every square and at every depth, so each total can be traced.' },
-  { id: 'haul', name: 'Haul plan', who: 'For the field. Which squares feed which, how far, and what leaves or comes in.' },
-];
+function TrucksPanel() {
+  const h = currentHaul(), u = units.value;
+  if (!h) return null;
+  const v = (m3: number) => `${formatVolume(m3, u).value} ${formatVolume(1, u).unit}`;
+  const exporting = h.balance.surplus_bank_m3 > 0, importing = h.balance.borrow_bank_m3 > 0;
+  const days = h.days < 0.1 ? 'under 0.1' : h.days < 1 ? h.days.toFixed(1) : String(Math.ceil(h.days));
+  return (
+    <>
+      <label class="field">Truck
+        <select value={truckId.value} onChange={(e) => (truckId.value = (e.target as HTMLSelectElement).value)}>
+          {TRUCKS.map((t) => <option value={t.id} key={t.id}>{t.label}</option>)}
+        </select>
+      </label>
+      <div class="fields three">
+        <label class="field">One-way haul (min)<input type="number" min="1" step="1" value={haulMin.value} onChange={(e) => (haulMin.value = Math.max(1, Number((e.target as HTMLInputElement).value) || 1))} /></label>
+        <label class="field">Trucks<input type="number" min="1" step="1" value={nTrucks.value} onChange={(e) => (nTrucks.value = Math.max(1, Math.round(Number((e.target as HTMLInputElement).value)) || 1))} /></label>
+        <label class="field">Hours per day<input type="number" min="1" max="24" step="0.5" value={hoursPerDay.value} onChange={(e) => (hoursPerDay.value = Math.max(1, Number((e.target as HTMLInputElement).value) || 1))} /></label>
+      </div>
+      <table class="facts">
+        <tbody>
+          <tr><th>Cut reused as fill on site</th><td>{v(h.balance.reuse_bank_m3)} bank</td></tr>
+          {exporting && <tr><th>Haul away</th><td>{v(h.balance.surplus_bank_m3)} bank<br /><span>{v(h.exportLoose_m3)} loose</span></td></tr>}
+          {(importing || !exporting) && <tr><th>Bring in</th><td>{v(h.balance.borrow_bank_m3)} bank<br /><span>{v(h.importLoose_m3)} loose</span></td></tr>}
+          <tr><th>Truckloads</th><td>{h.loads.toLocaleString('en-US')} of {v(h.load_m3)} loose</td></tr>
+          <tr><th>Round trip</th><td>{Math.round(h.cycle_min)} min</td></tr>
+          <tr class="total"><th>Working days</th><td>{h.loads ? days : '0'}</td></tr>
+        </tbody>
+      </table>
+      {h.unsuitable_m3 > 0 && <p class="hint">The haul away includes {v(h.unsuitable_m3)} of over-excavated ground, which cannot be reused.</p>}
+      {h.loaderBound && <p class="hint">The loader is the limit at this fleet size; more trucks would wait in line.</p>}
+      <More label="Truck figures used">
+        <p class="hint">{h.truck.capacity_m3} m³ heaped, {h.truck.payload_t} t payload. They are typical values; check them against your own fleet. Loose volume is bank volume times the swell of the material picked under Soil and rock ({h.soil.swell.toFixed(2)}).</p>
+      </More>
+    </>
+  );
+}
 
-function SectionTool() {
-  const c = comparison.value;
-  if (!c) return null;
+function PricePanel() {
+  const h = currentHaul(), u = units.value;
+  if (!h) return null;
+  const money = (x: number) => x.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  return (
+    <>
+      <p class="hint lead">Your own prices, per {u === 'us' ? 'yd³' : 'm³'}. None are assumed.</p>
+      <div class="fields">
+        <PriceField label="Excavate" sig={priceCut} />
+        <PriceField label="Place and compact" sig={priceFill} />
+        <PriceField label="Haul away" sig={priceExport} />
+        <PriceField label="Import fill" sig={priceImport} />
+        {h.rock_m3 > 0 && <PriceField label="Excavate rock" sig={priceRock} />}
+        {overhaulData.value && (
+          <label class="field">Overhaul, per {u === 'us' ? 'station yard' : 'm³ × 100 m'}
+            <input type="number" min="0" step="0.01" placeholder="your price" value={overhaulPriceFromStored(priceOverhaul.value, u) === null ? '' : Number(overhaulPriceFromStored(priceOverhaul.value, u)!.toFixed(3))} onChange={(e) => { const t = (e.target as HTMLInputElement).value; priceOverhaul.value = t === '' ? null : overhaulPriceToStored(Math.max(0, Number(t)), u); }} />
+          </label>
+        )}
+      </div>
+      {h.cost && (
+        <table class="facts">
+          <tbody>
+            <tr><th>{h.rock_m3 > 0 ? 'Excavate, common' : 'Excavate'}</th><td>{money(h.cost.cut)}</td></tr>
+            {h.rock_m3 > 0 && <tr><th>Excavate, rock</th><td>{h.cost.rock > 0 ? money(h.cost.rock) : 'no price entered'}</td></tr>}
+            <tr><th>Place and compact</th><td>{money(h.cost.fill)}</td></tr>
+            {h.cost.export > 0 && <tr><th>Haul away</th><td>{money(h.cost.export)}</td></tr>}
+            {h.cost.import > 0 && <tr><th>Import fill</th><td>{money(h.cost.import)}</td></tr>}
+            {h.cost.overhaul > 0 && <tr><th>Overhaul</th><td>{money(h.cost.overhaul)}</td></tr>}
+            <tr class="total"><th>Total</th><td>{money(h.cost.total)}</td></tr>
+          </tbody>
+        </table>
+      )}
+      {h.rock_m3 > 0 && (
+        <More label="How rock is priced">
+          <p class="hint">Rock is priced on its own line and taken out of the common excavation. The balance and the truck count still treat it as the material picked under Soil and rock; rock swells more than earth.</p>
+        </More>
+      )}
+    </>
+  );
+}
+
+function SectionPanel() {
   const placing = sectionMode.value !== 'off';
   return (
-    <section class="step">
-      <h2>Cross-section</h2>
-      {!section.value && <p class="hint">Draw a line across the site to see existing ground against the {designAdjective.value} surface along it.</p>}
+    <>
+      {!section.value && <p class="hint lead">Draw a line across the site to see existing ground against the {designAdjective.value} surface along it.</p>}
       <div class="row">
-        <button type="button" class={`btn ${placing ? 'flag' : ''}`} aria-pressed={placing} onClick={() => { if (placing) { sectionMode.value = 'off'; sectionStart.value = null; } else { sectionMode.value = 'first'; } }}>
+        <button type="button" class={`btn ${placing ? 'flag' : 'primary'}`} aria-pressed={placing} onClick={() => { if (placing) { sectionMode.value = 'off'; sectionStart.value = null; } else { sectionMode.value = 'first'; } }}>
           {placing ? 'Cancel' : section.value ? 'Draw another' : 'Draw a section line'}
         </button>
         {section.value && <button type="button" class="link" onClick={() => (section.value = null)}>Clear</button>}
       </div>
       {section.value && <SectionChart />}
-    </section>
+    </>
   );
 }
 
-function PriceField({ label, sig }: { label: string; sig: { value: number | null } }) {
-  const u = units.value;
-  const shown = priceFromPerM3(sig.value, u);
-  return (
-    <label class="field">{label} (per {u === 'us' ? 'yd³' : 'm³'})
-      <input type="number" min="0" step="0.25" placeholder="your price" value={shown === null ? '' : Number(shown.toFixed(2))} onChange={(e) => { const t = (e.target as HTMLInputElement).value; sig.value = t === '' ? null : priceToPerM3(Math.max(0, Number(t)), u); }} />
-    </label>
-  );
-}
+const PANELS: Record<ToolId, () => JSX.Element | null> = {
+  surfaces: SurfacesPanel, topsoil: TopsoilPanel, soil: SoilPanel, balance: BalancePanel, haul: HaulPanel, trucks: TrucksPanel, price: PricePanel, section: SectionPanel,
+};
 
-function HaulCostFold() {
-  const h = currentHaul(), u = units.value;
-  if (!h) return null;
-  const v = (m3: number) => `${formatVolume(m3, u).value} ${formatVolume(1, u).unit}`;
-  const money = (x: number) => x.toLocaleString('en-US', { maximumFractionDigits: 0 });
-  const exporting = h.balance.surplus_bank_m3 > 0, importing = h.balance.borrow_bank_m3 > 0;
-  const summary = h.loads ? `${h.loads.toLocaleString('en-US')} truckloads, ${h.days < 0.1 ? 'under 0.1' : h.days < 1 ? h.days.toFixed(1) : Math.ceil(h.days)} working days${h.cost ? `, ${money(h.cost.total)} total` : ''}` : 'balanced on site';
+/** The step that is open, with a way to the one before and the one after. */
+export function ContextPanel() {
+  const id = tool.value, c = comparison.value;
+  const Body = PANELS[id];
+  const at = TOOL_ORDER.indexOf(id);
+  const prev = at > 0 ? TOOL_ORDER[at - 1] : null, next = at >= 0 && at < TOOL_ORDER.length - 1 ? TOOL_ORDER[at + 1] : null;
+  const needs = id !== 'surfaces' && !c;
   return (
-    <details class="fold">
-      <summary>Material, haul and cost<span>{summary}</span></summary>
-      <div class="fold-body">
-        <label class="field">Material
-          <select value={soilId.value} onChange={(e) => (soilId.value = (e.target as HTMLSelectElement).value)}>
-            {SOILS.map((s) => <option value={s.id} key={s.id}>{s.label}</option>)}
-          </select>
-          <span class="hint">Swell {h.soil.swell.toFixed(2)}, shrink {h.soil.shrink.toFixed(2)}. {h.soil.source}</span>
-        </label>
-        <ul class="balance">
-          <li>Cut reused as fill on site: <b>{v(h.balance.reuse_bank_m3)}</b> bank.</li>
-          {exporting && <li>{h.unsuitable_m3 > 0 ? 'To haul away' : 'Surplus to haul away'}: <b>{v(h.balance.surplus_bank_m3)}</b> bank, <b>{v(h.exportLoose_m3)}</b> loose in the trucks{h.unsuitable_m3 > 0 ? `. That includes ${v(h.unsuitable_m3)} of over-excavated ground, which cannot be reused` : ''}.</li>}
-          {(importing || !exporting) && <li>Fill to bring in: <b>{v(h.balance.borrow_bank_m3)}</b> bank, <b>{v(h.importLoose_m3)}</b> loose in the trucks.</li>}
-        </ul>
-        <div class="fields">
-          <label class="field">Truck
-            <select value={truckId.value} onChange={(e) => (truckId.value = (e.target as HTMLSelectElement).value)}>
-              {TRUCKS.map((t) => <option value={t.id} key={t.id}>{t.label}</option>)}
-            </select>
-          </label>
-          <label class="field">One-way haul (min)<input type="number" min="1" step="1" value={haulMin.value} onChange={(e) => (haulMin.value = Math.max(1, Number((e.target as HTMLInputElement).value) || 1))} /></label>
-          <label class="field">Trucks<input type="number" min="1" step="1" value={nTrucks.value} onChange={(e) => (nTrucks.value = Math.max(1, Math.round(Number((e.target as HTMLInputElement).value)) || 1))} /></label>
-          <label class="field">Hours per day<input type="number" min="1" max="24" step="0.5" value={hoursPerDay.value} onChange={(e) => (hoursPerDay.value = Math.max(1, Number((e.target as HTMLInputElement).value) || 1))} /></label>
-        </div>
-        <p class="note">
-          {h.loads.toLocaleString('en-US')} loads of {v(h.load_m3)} loose, a {Math.round(h.cycle_min)} minute round trip.
-          {h.loaderBound ? ' The loader is the limit at this fleet size; more trucks would wait in line.' : ''}
-          {' '}Truck figures used: {h.truck.capacity_m3} m³ heaped, {h.truck.payload_t} t payload. They are typical values; check them against your own fleet.
-        </p>
-        <h3>Unit prices</h3>
-        <p class="hint">Enter your own. None are assumed, and no cost is shown until you do.</p>
-        <div class="fields">
-          <PriceField label="Excavate" sig={priceCut} />
-          <PriceField label="Place and compact" sig={priceFill} />
-          <PriceField label="Haul away" sig={priceExport} />
-          <PriceField label="Import fill" sig={priceImport} />
-          {h.rock_m3 > 0 && <PriceField label="Excavate rock" sig={priceRock} />}
-          {overhaulData.value && (
-            <label class="field">Overhaul (per {u === 'us' ? 'station yard' : 'm³ × 100 m'})
-              <input type="number" min="0" step="0.01" placeholder="your price" value={overhaulPriceFromStored(priceOverhaul.value, u) === null ? '' : Number(overhaulPriceFromStored(priceOverhaul.value, u)!.toFixed(3))} onChange={(e) => { const t = (e.target as HTMLInputElement).value; priceOverhaul.value = t === '' ? null : overhaulPriceToStored(Math.max(0, Number(t)), u); }} />
-            </label>
-          )}
-        </div>
-        {h.rock_m3 > 0 && <p class="hint">Rock is priced on its own line and taken out of the common excavation. The balance and the truck count still treat it as the material picked above; rock swells more than earth.</p>}
-        {h.cost && (
-          <table class="facts">
-            <tbody>
-              <tr><th>{h.rock_m3 > 0 ? 'Excavate, common' : 'Excavate'}</th><td>{money(h.cost.cut)}</td></tr>
-              {h.rock_m3 > 0 && <tr><th>Excavate, rock</th><td>{h.cost.rock > 0 ? money(h.cost.rock) : 'no price entered'}</td></tr>}
-              <tr><th>Place and compact</th><td>{money(h.cost.fill)}</td></tr>
-              {h.cost.export > 0 && <tr><th>Haul away</th><td>{money(h.cost.export)}</td></tr>}
-              {h.cost.import > 0 && <tr><th>Import fill</th><td>{money(h.cost.import)}</td></tr>}
-              {h.cost.overhaul > 0 && <tr><th>Overhaul</th><td>{money(h.cost.overhaul)}</td></tr>}
-              <tr class="total"><th>Total</th><td>{money(h.cost.total)}</td></tr>
-            </tbody>
-          </table>
-        )}
+    <aside class="ctx" aria-label={TOOLS[id].title}>
+      <header class="ctx-head">
+        <h2>{at >= 0 && <span class="num" aria-hidden="true">{at + 1}</span>}{TOOLS[id].title}</h2>
+        <p>{TOOLS[id].purpose}</p>
+      </header>
+      <div class="ctx-body">
+        {needs ? (
+          <>
+            <p class="hint lead">This step needs both surfaces. Load them first, or open one of the examples.</p>
+            <div class="row"><button type="button" class="btn primary" onClick={() => pickTool('surfaces')}>Go to Surfaces</button></div>
+          </>
+        ) : <Body />}
       </div>
-    </details>
-  );
-}
-
-export function Panel({ onPrint }: { onPrint(style: ReportStyle): void }) {
-  const c = comparison.value;
-  const empty = !surfaces.existing.value && !surfaces.design.value;
-  return (
-    <aside class="panel" aria-label="Estimate">
-      {empty && (
-        <div class="intro">
-          <p>Load the ground as it is and the ground as designed. You get a cut and fill map and the quantities, with nothing uploaded anywhere.</p>
-        </div>
-      )}
-      <SurfaceSlot slot="existing" step={1} />
-      <SurfaceSlot slot="design" step={2} />
-      {!c && compareError.value && surfaces.existing.value && surfaces.design.value && <p class="error" role="alert">{compareError.value}</p>}
-      <Quantities />
-      {c && <Settings />}
-      <BalanceFold />
-      <SectionTool />
-      <MovementFold />
-      <HaulCostFold />
-      {c && (
-        <section class="step exports">
-          <h2>Take it with you</h2>
-          <p class="hint">Three ways to hand the same estimate over, each as a PDF, a PNG sheet and a CSV.</p>
-          <ul class="styles">
-            {STYLES.map((st) => (
-              <li key={st.id}>
-                <h3>{st.name}</h3>
-                <p>{st.who}</p>
-                <div class="row">
-                  <button type="button" class="btn" onClick={() => onPrint(st.id)} aria-label={`${st.name}: print or save as PDF`}>PDF</button>
-                  <button type="button" class="btn" onClick={() => exportPng(st.id)} aria-label={`${st.name}: sheet as PNG`}>PNG</button>
-                  <button type="button" class="btn" onClick={() => exportStyleCsv(st.id)} aria-label={`${st.name}: data as CSV`}>CSV</button>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <p class="note">An estimate, not a bid. Volumes depend on the surfaces you loaded, their accuracy and the adjustments above. Have a qualified estimator or engineer check before pricing work.</p>
-        </section>
+      {c && at >= 0 && (
+        <footer class="ctx-foot">
+          {prev ? <button type="button" class="link" onClick={() => pickTool(prev)}>Back: {TOOLS[prev].title}</button> : <span />}
+          {next && <button type="button" class="btn" onClick={() => pickTool(next)}>Next: {TOOLS[next].title}</button>}
+        </footer>
       )}
     </aside>
   );

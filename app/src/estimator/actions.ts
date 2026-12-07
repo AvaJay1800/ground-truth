@@ -12,7 +12,7 @@ import { UNIT_M, UNIT_WORD, type LinearUnit } from './surface';
 import {
   accuracy_m, calculating, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks,
   priceCut, priceExport, priceFill, priceImport, projectName, section, sectionMode, sectionStart, sheetImage, soilId,
-  gate, gateMode, markSolved, movePlan, overex_m, overexArea_m2, overex_m3, overhaulData, priceOverhaul, priceRock, rockDepth_m, rock_m3, freeHaul_m, respread_m, respreadArea_m2, respreadLowers, raise_m, raiseSolvedFor, raiseWords, sample, strip_m, subgrade_m, surfaces, takeoffData, tolerance_m, truckId, units, type ReportStyle, type Slot,
+  gate, gateMode, markSolved, movePlan, overex_m, overexArea_m2, overex_m3, overhaulData, priceOverhaul, priceRock, rockDepth_m, rock_m3, freeHaul_m, respread_m, respreadArea_m2, respreadLowers, raise_m, raiseSolvedFor, raiseWords, sample, strip_m, subgrade_m, surfaces, takeoffData, tolerance_m, truckId, units, layer, tool, view, type ReportStyle, type Slot, type ToolId,
 } from './state';
 
 function adopt(slot: Slot, s: LoadedSurface) {
@@ -341,3 +341,12 @@ export const priceToPerM3 = (p: number | null, system: 'us' | 'metric'): number 
 export const overhaulPriceToStored = (p: number | null, system: 'us' | 'metric'): number | null => (p === null ? null : p * overhaulUnits(1, system));
 export const overhaulPriceFromStored = (p: number | null, system: 'us' | 'metric'): number | null => (p === null ? null : p / overhaulUnits(1, system));
 export const priceFromPerM3 = (p: number | null, system: 'us' | 'metric'): number | null => (p === null ? null : system === 'us' ? p / m3ToYd3(1) : p);
+
+/** Open a step in the right-hand panel and put the matching drawing on the sheet. */
+export function pickTool(id: ToolId): void {
+  tool.value = id;
+  if (id !== 'haul') gateMode.value = false;
+  if (id !== 'section') { sectionMode.value = 'off'; sectionStart.value = null; }
+  if (id === 'haul') { layer.value = 'haul'; view.value = 'plan'; }
+  else if (layer.value === 'haul' && id !== 'trucks' && id !== 'price') layer.value = 'cutfill';
+}

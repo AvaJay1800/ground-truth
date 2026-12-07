@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
-import { loadFile, loadSample, loadWestminster, startAutoCompare } from '../actions';
+import { loadFile, loadSample, loadWestminster, pickTool, startAutoCompare } from '../actions';
 import { formatOf } from '../load';
 import { comparison, loading, projectName, sheetImage, surfaces, units, view, type ReportStyle } from '../state';
-import { Panel, SampleFiles } from './Panel';
+import { ExamplesMenu, ExportMenu, Rail, Totals } from './Chrome';
+import { ContextPanel, SampleFiles } from './Panel';
 import { Report } from './Report';
 import { Sheet } from './Sheet';
 import { Worksheet } from './Worksheet';
@@ -58,9 +59,11 @@ export function App() {
             </div>
           )}
           <span class="private" title="Files are read by this page on your device. Nothing is sent to a server.">Your files stay on this device</span>
+          <ExamplesMenu />
+          <ExportMenu onPrint={print} />
         </header>
         <main class="work">
-          <Panel onPrint={print} />
+          <Rail />
           <div class="sheet-wrap">
             <Sheet />
             {comparison.value && view.value === 'worksheet' && <Worksheet />}
@@ -69,15 +72,17 @@ export function App() {
                 <h1>Cut and fill from your own surfaces</h1>
                 <p>Drop an existing-ground file and a design file anywhere on this page. LandXML, GeoTIFF, DXF and point files all work, in feet or meters.</p>
                 <div class="row">
-                  <button type="button" class="btn primary" onClick={() => void loadWestminster()}>Open a real job: Little Dry Creek</button>
-                  <button type="button" class="btn" onClick={() => void loadSample()}>Open the practice site</button>
+                  <button type="button" class="btn primary" onClick={() => { pickTool('surfaces'); void loadWestminster(); }}>Open a real job: Little Dry Creek</button>
+                  <button type="button" class="btn" onClick={() => { pickTool('surfaces'); void loadSample(); }}>Open the practice site</button>
                 </div>
                 <p class="fine">Little Dry Creek is two real USGS lidar surveys of a flood project in Westminster, Colorado, 2013 and 2020. The practice site is real terrain near Parker with a made-up building pad.</p>
                 <SampleFiles which="westminster" />
               </div>
             )}
           </div>
+          <ContextPanel />
         </main>
+        <Totals />
       </div>
       <Report image={reportImage} style={reportStyle} />
     </>

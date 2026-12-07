@@ -2,6 +2,40 @@
 
 Dated notes on what was built, what went wrong, what I learned, and one clip-worthy moment per phase.
 
+## 2026-12-06 — One screen, in job order
+
+Three features in one afternoon made the left panel a long scroll. David asked whether everything could fit on one screen, with tools on the left or top and a contextual window on the right, and wanted to sort it by grouping first. We did a card sort: 49 cards, each marked as something you set, read or click. He chose job order for the tools so a new user can follow it.
+
+**Built**
+
+- A rail of seven steps down the left, numbered in the order the work is done: Surfaces, Topsoil and paving, Soil and rock, Balance, Haul, Trucks, Price. A section check sits under them. Each step shows one line of what is set there now.
+- One contextual panel on the right: only the open step's inputs, with that step's own results under them, and Back and Next at the bottom.
+- A totals strip along the bottom that never leaves the screen: cut, fill, net, haul away, bring in, truckloads, cost, graded area, deepest cut and fill.
+- Examples and Export moved to menus in the top bar.
+- Opening Haul puts the haul plan on the sheet. Leaving it for an earlier step goes back to cut and fill.
+- On a phone the order is sheet, totals, steps as a row of tabs, then the open step.
+
+**Problems hit**
+
+- The draft from the card sort had six tools. Two things broke it when I sized the panels. "Trucks and price" was about 1,000 px tall, so it became two steps. And the material's shrink factor was sitting in step six while Balance, in step four, depends on it. Material moved to a step of its own with the other things that come from the geotechnical report: over-excavation and depth to rock.
+- With every option on, five of the eight steps overflowed a 1366 × 768 screen by 35 to 200 px. The help text under each field was most of it. On short screens the help for a field now shows while you are in that field, and the long notes fold behind a one-line summary. Tall screens still show all of it.
+- Jumping from Price back to Topsoil left the haul plan on the sheet, because the rule only looked at the step being left. It now looks at what is on the sheet.
+
+**Learned**
+
+- The panel was scrolling because it held three kinds of things in one column: what you set, what you read, and what you export. Separating those was the fix. Shrinking type would not have been.
+- Job order is also a dependency order. Every step uses only what the steps above it decided, which is why the material had to move up.
+- Measure the fit; do not eyeball it. A script opened each step at three screen sizes and compared the content height with the room. That found the five overflows in a few seconds.
+
+**Clip-worthy moment**
+
+Type 2 ft of over-excavation in step three and never look away from the bottom of the screen: haul away goes from 0 to 2,222, bring in from 2,344 to 4,814, truckloads from 227 to 680, all at once, while the map above does not change.
+
+**Assumed**
+
+- "One screen" was checked at 1440 × 900, 1366 × 768 and 1280 × 720 on the practice site with every option on. A file whose units had to be guessed adds a warning to Surfaces, and that case can still scroll on the smallest of the three.
+- Phones scroll. The request was for the web version.
+
 ## 2026-12-06 — Topsoil respread, over-excavation and rock, haul by distance
 
 David picked three more gaps from the same list: topsoil that goes back on, haul grouped by distance with free haul and overhaul, and over-excavation and rock as their own lines. The paid takeoff tools all have them. I did not find numbers on how much estimators value each one, only that they are standard and that the estimating guides warn about leaving them out.
