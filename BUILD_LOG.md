@@ -16,6 +16,12 @@ David asked for the estimator on daviddonnell.com. It is at `https://daviddonnel
 
 - The site answers a missing file with its home page and a 200, and `_headers` marks everything under `/demos/ground-truth/assets/` as cacheable for a year. I requested the new main script while the deploy was still rolling out, so Cloudflare cached the home page under that script's address and the Oso page could not start. The fix was a second push that renames the script (`main-BRCq8Vea-2.js`), which gives it an address the cache had never seen. The rename is by hand in the site's repository; the next publish replaces it.
 
+**Added after the first publish**
+
+- Link preview images, 1200 × 630, so a pasted link shows a picture. The estimator's is the Little Dry Creek plan sheet beside the product name (`app/public/og-estimator.jpg`), made from `docs/img/estimator-westminster.png`. The Oso page's is a screenshot of the live page (`app/public/og-oso.jpg`).
+- Each page's script now builds to a name ending in `-b`, set in `vite.config.ts`. A script that has not changed would otherwise build to the address the cache had already spoiled.
+- A Ground Truth Estimator card on the site's home and work pages, in the place of the Contractor Quote Builder card. The quote builder page itself is still at its address.
+
 **Learned**
 
 - After a push, do not request a new asset's real address until the deploy has finished. Check with a throwaway query string first (`?probe=1`), which the cache stores separately, and only then load the page.

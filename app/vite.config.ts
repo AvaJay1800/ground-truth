@@ -98,6 +98,10 @@ export default defineConfig(({ command }) => ({
   build: {
     rollupOptions: {
       input: { main: resolve(import.meta.dirname, 'index.html'), estimator: resolve(import.meta.dirname, 'estimator', 'index.html') },
+      // The "-b" keeps each page's script off the address it had on 2026-12-06. That day
+      // Cloudflare cached the site's home page under the first main script's address for a
+      // year, and a script that has not changed would otherwise build to the same name.
+      output: { entryFileNames: 'assets/[name]-[hash]-b.js' },
     },
   },
   test: {
