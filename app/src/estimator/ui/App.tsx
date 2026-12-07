@@ -70,7 +70,7 @@ export function App() {
             {empty && !loading.existing.value && (
               <div class="empty">
                 <h1>Cut and fill from your own surfaces</h1>
-                <p>Drop an existing-ground file and a design file anywhere on this page. LandXML, GeoTIFF, DXF and point files all work, in feet or meters.</p>
+                <p>Drop an existing-ground file and a design file anywhere on this page. LandXML, GeoTIFF, ASCII grid, DXF and point files all work, in feet or meters.</p>
                 <div class="row">
                   <button type="button" class="btn primary" onClick={() => { pickTool('surfaces'); void loadWestminster(); }}>Open a real job: Little Dry Creek</button>
                   <button type="button" class="btn" onClick={() => { pickTool('surfaces'); void loadSample(); }}>Open the practice site</button>

@@ -1,12 +1,13 @@
 // One entry point for every supported file: decide the format, parse it, and
 // report what was found in words a non-specialist can check.
+import { isAsciiGrid, parseAsciiGrid } from './parse/asciiGrid';
 import { parseDxf } from './parse/dxf';
 import { parseGeoTiff } from './parse/geotiffSurface';
 import { parseLandXml } from './parse/landxml';
 import { parsePoints, COLUMN_ORDER_LABEL, type ColumnOrder } from './parse/points';
-import { makeTin, triangulate, type LinearUnit, type Surface } from './surface';
+import { makeTin, triangulate, UNIT_LABEL, type LinearUnit, type Surface } from './surface';
 
-export type Format = 'LandXML' | 'GeoTIFF' | 'DXF' | 'Points' | 'Flat';
+export type Format = 'LandXML' | 'GeoTIFF' | 'ASCII grid' | 'DXF' | 'Points' | 'Flat';
 
 export interface LoadedSurface {
   fileName: string;
@@ -32,6 +33,7 @@ export interface LoadedSurface {
 export const ACCEPT = '.xml,.landxml,.tif,.tiff,.dxf,.csv,.txt,.xyz,.pts,.asc';
 const n = (v: number) => v.toLocaleString('en-US');
 
+/** The format by file name. A .asc or .txt file may still turn out to be an Esri ASCII grid once its first line is read. */
 export function formatOf(fileName: string): Format | null {
   const ext = fileName.toLowerCase().split('.').pop() ?? '';
   if (ext === 'xml' || ext === 'landxml') return 'LandXML';
@@ -46,7 +48,7 @@ export interface LoadOptions { fallbackUnit?: LinearUnit; choice?: number; colum
 export async function loadSurface(fileName: string, buffer: ArrayBuffer, o: LoadOptions = {}): Promise<LoadedSurface> {
   const format = formatOf(fileName);
   if (!format) {
-    throw new Error(`"${fileName}" is not a file type this tool reads. Use LandXML (.xml), GeoTIFF (.tif), DXF, or a points file (.csv, .txt, .xyz). DWG files must be exported to LandXML or DXF first.`);
+    throw new Error(`"${fileName}" is not a file type this tool reads. Use LandXML (.xml), GeoTIFF (.tif), an Esri ASCII grid (.asc), DXF, or a points file (.csv, .txt, .xyz). DWG files must be exported to LandXML or DXF first.`);
   }
   const fallback = o.fallbackUnit ?? 'ft';
   if (format === 'GeoTIFF') {
@@ -96,8 +98,25 @@ export function loadSurfaceText(fileName: string, format: Format, text: string, 
       ],
     };
   }
+  // A grid written as text looks like a points file by its name. Its first line tells them apart.
+  if (format === 'ASCII grid' || isAsciiGrid(text)) {
+    const a = parseAsciiGrid(text);
+    const g = a.grid;
+    return {
+      fileName, format: 'ASCII grid', surface: g, hUnit: fallback, vUnit: fallback, unitsAssumed: true,
+      unitsNote: `A grid file like this does not state its units. ${UNIT_LABEL[fallback]} were assumed; change them if that is wrong.`,
+      detail: `Elevation grid, ${n(g.width)} by ${n(g.height)} cells`,
+      notes: [
+        'The file does not state its units.',
+        ...(a.decimated ? [`Large grid: ${n(a.fullWidth)} by ${n(a.fullHeight)} cells in the file, averaged down to ${n(g.width)} by ${n(g.height)} to fit in memory.`] : []),
+      ],
+    };
+  }
   const f = parsePoints(text, o.columnOrder);
   const tin = triangulate(f.points);
+  if (!tin.triangles.length) {
+    throw new Error(`${n(f.points.length / 3)} points were read from "${fileName}" but they do not form a surface. They may lie along one line, or this may not be a points file.`);
+  }
   return {
     fileName, format: 'Points', surface: tin, hUnit: fallback, vUnit: fallback, unitsAssumed: true,
     detail: `${n(f.points.length / 3)} points, triangulated into ${n(tin.triangles.length / 3)} triangles`,

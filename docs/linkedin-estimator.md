@@ -122,6 +122,7 @@ Three features went in after the posts above were written. None of the posts men
 | Over-excavation and rock | Unsuitable ground under the pad dug out and replaced; rock in the cut on its own price line | 2 ft over 30,000 ft²: haul away goes from 0 to 2,222 yd³, import from 2,344 to 4,814, truckloads from 227 to 680 |
 | Haul by distance | On-site moves in distance bands; free haul and overhaul in station yards | As drawn: 31 yd³ under 100 ft, 1,436 at 100 to 200 ft, 8,085 at 200 to 500 ft. With 200 ft free haul, 6,884 station yards of overhaul |
 | Aerial photos on Before and after | The built-in examples can be drawn from USDA NAIP aerial photos, with cut and fill over the after side | Little Dry Creek: photos of July 16, 2013 and August 13, 2021. Practice site: one photo, September 25, 2023, on both sides, because the pad was never built |
+| Esri ASCII grids | Reads the `.asc` elevation grid that GIS and lidar tools write, alongside LandXML, GeoTIFF, DXF and point files | Checked against a grid written by GDAL from the Little Dry Creek lidar: same cells as the GeoTIFF within 0.001 m |
 
 Limits to keep in any post that uses them: over-excavation is not on the map, rock is one depth under the whole site, and overhaul is on straight lines.
 

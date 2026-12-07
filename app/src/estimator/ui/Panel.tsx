@@ -67,7 +67,7 @@ function SurfaceSlot({ slot }: { slot: Slot }) {
           <p>{SLOT_TEXT[slot].hint}</p>
           <button type="button" class="btn primary" onClick={() => input.current?.click()} disabled={busy}>{busy ? 'Reading the file' : 'Choose a file'}</button>
           <span class="or">or drop it here</span>
-          <p class="formats">LandXML, GeoTIFF, DXF, or a points file (CSV, TXT, XYZ)</p>
+          <p class="formats">LandXML, GeoTIFF, ASCII grid, DXF, or a points file (CSV, TXT, XYZ)</p>
           <input ref={input} type="file" accept={ACCEPT} class="visually-hidden" aria-label={`${SLOT_TEXT[slot].title} file`} onChange={(e) => { pick((e.target as HTMLInputElement).files); (e.target as HTMLInputElement).value = ''; }} />
           {slot === 'design' && existing && (
             <form class="levelpad" onSubmit={(e) => { e.preventDefault(); setLevelPad(Number(pad)); }}>

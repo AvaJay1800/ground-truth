@@ -2,6 +2,38 @@
 
 Dated notes on what was built, what went wrong, what I learned, and one clip-worthy moment per phase.
 
+## 2026-12-07 — A grid that was read as three points
+
+David asked whether every file type the estimator accepts had been tested. Checking turned up one that was accepted and read wrong.
+
+**Built**
+
+- A reader for Esri ASCII grids, the `.asc` file that GIS and lidar tools write: a six-line header, then elevations row by row. It handles corner or cell-center origins, separate `dx` and `dy`, a missing no-data line, rows wrapped across lines, and Windows line ends. Grids over 6 million cells are averaged in blocks to fit in memory, the same limit the GeoTIFF reader uses.
+- The app tells a grid from a points file by its first line, not its name, so a grid saved as `.txt` works and a `.asc` file that really is a list of points still goes to the points reader.
+- Clear refusals where there used to be a wrong answer: a grid cut short ("says it holds 12 elevations, but 8 were found"), a grid with no cell size, a grid in latitude and longitude, and points that do not form a surface.
+- 8 new tests (125 in the app). One reads a grid written by GDAL, cut from the 2013 Little Dry Creek lidar, and compares it cell for cell with the GeoTIFF it came from.
+- Checked in the running app: the whole 2013 surface written out as a 12.4 MB grid file loaded in about 0.13 seconds and gave the same cut, fill and graded area as the GeoTIFF, to the last digit.
+
+**Problems hit**
+
+- The bug itself. The file picker listed `.asc` and sent it to the points reader. A standard grid loaded with no error as "3 points, triangulated into 0 triangles", with a note that 5 lines were skipped. Nothing on screen said the surface was empty.
+- My typecheck output was cut to its last five lines, which were all npm update notices, so for a while I could not say whether it was clean. It was. Now I keep the exit code.
+
+**Learned**
+
+- Listing a file type in the picker is a promise. Every extension on that list needs a test with a file of that kind, not just a test that the name is recognized.
+
+**Not done**
+
+- No file from Civil 3D, Trimble Business Center, OpenRoads, drone software or a surveyor has been through the readers. LandXML, DXF and point files are tested only on files written for this project. The README now says so.
+- An ASCII grid does not state its units or its coordinate system. The app assumes the other surface's units and asks the user to check.
+- A very large grid is held in memory as text while it is read. I did not test past 7.5 million cells.
+- Not published. The live site still reads `.asc` the old way.
+
+**Clip-worthy moment**
+
+- The same patch of creek loaded twice, once from a GeoTIFF and once from a text file of numbers, and the yardage matching to the last digit.
+
 ## 2026-12-06 — Before and after, from the air
 
 David asked whether Before and after could show aerial shots of the area with the earthwork over them. It can, for the two built-in examples.

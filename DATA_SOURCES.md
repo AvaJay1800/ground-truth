@@ -112,6 +112,10 @@ What the photos are not:
 - Not an after photo on the practice site. The building pad is made up and was never built, so one photo stands on both sides of the line and the design's cut and fill is drawn over the right side. The app says so on the sheet and in the panel. The photo and the terrain model are from different flights.
 - Not available for a visitor's own files. Those stay on the visitor's device, so the app has no location to fetch a photo for and does not try.
 
+## Estimator test file: an ASCII grid written by GDAL
+
+`app/tests/fixtures/westminster-2013-crop.asc` is a test file, not something the app shows. It is real data: 40 by 30 cells (1 m each) cut from the 2013 Little Dry Creek surface, `app/public/samples/westminster-2013-existing.tif`, columns 400 to 439 and rows 300 to 329, written by GDAL 3.12's AAIGrid driver with three decimals. A test reads it through the ASCII grid reader and reads the same cells through the GeoTIFF reader, and the two must agree within 0.001 m. It is there because GDAL writes most of the ASCII grids in the world, so the reader is checked against a file I did not format myself.
+
 ## Estimator takeoff grid and haul plan
 
 Nothing here is a new data source. Both are calculated in the browser from the same cell-by-cell difference as the totals, by `app/src/estimator/takeoff.ts` and `app/src/estimator/movement.ts`.
