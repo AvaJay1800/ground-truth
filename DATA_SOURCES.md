@@ -62,7 +62,28 @@ Nothing in this section describes what happened in 2014. It is the scope, the si
 | Cross-check | NOAA NCEI U.S. Climate Normals 1991 to 2020, monthly, Darrington RS (USC00451992), 18 km east in the same valley | Annual precipitation 83 in at the gauge against 100 in in the reanalysis; temperatures within 1 to 3 °C. The reanalysis is used for counts, so lost days lean cautious. |
 | Projected terrain | `pipeline/make_projection_tiles.py`: inside the corridor, surface = 2014 + f × (2013 − 2014) at f = 0.2 to 1.0 | A projection for the timeline slider, labeled as such in the app. Never used for any measurement. |
 
-## Estimator sample site
+## Estimator real example: Little Dry Creek, Westminster, Colorado
+
+Both surfaces are real. Neither is a design. `pipeline/make_westminster_sample.py` reads them by HTTP range request from the USGS public bucket and writes everything below.
+
+| Item | Source | Notes |
+|---|---|---|
+| Existing ground, `app/public/samples/westminster-2013-existing.tif` | USGS 3DEP 1 meter bare-earth DEM, project `CO_SoPlatteRiver_Lot5_2013`, tile x49y441. Collected 2013-10-25 to 2014-05-31. Metadata: https://www.sciencebase.gov/catalog/item/5eaa4e0d82cefae35a22072b | Real. A 960 by 720 m window, NAD83 / UTM zone 13N (EPSG:26913), meters, NAVD88. No resampling. |
+| As-built surface, `app/public/samples/westminster-2020-asbuilt.tif` | USGS 3DEP 1 meter bare-earth DEM, project `CO_DRCOG_2020_B20`, tile x49y441. Collected 2020-05-26 to 2021-03-13. Metadata: https://www.sciencebase.gov/catalog/item/620de524d34e6c7e83baa062 | Real, with two changes: shifted up 0.085 m (see below) and clipped to the project area. Same grid as the 2013 tile. |
+| What was built | City of Westminster, Little Dry Creek Project Fact Sheet (Mile High Flood District): https://www.westminsterco.gov/DocumentCenter/View/6307/Little-Dry-Creek-Project-Fact-Sheet---Mile-High-Flood-District | The city describes a realigned creek, a 2.3 acre pond and a flood plain lowered by 5 feet. Used for context only; no number in the app comes from it. |
+| Project area | Drawn by hand, 15 vertices, around the grading visible in the difference south of the rail line between Lowell and Federal Boulevards. 18.0 hectares (44.6 acres). Coordinates are in the script and in `westminster.json`. | **Not the contract limit.** It is where the change is. A different outline gives different totals. |
+| Survey agreement | Measured by the script on 100,107 cells of ground that did not move: slope under 3 degrees in both surveys, difference under 0.5 m, at least 60 m from the project area and from any change over 1 m. | The 2020 survey reads 0.085 m lower than the 2013 survey (median). That bias is removed. What is left scatters by 0.043 m (NMAD), so the level of detection at 95 percent is 0.084 m (0.28 ft). The app uses 0.084 m as both the tolerance and the surface accuracy for this example. |
+| Independent check, `app/public/samples/westminster.json` | NumPy on the 1 m grid inside the project area, beyond the level of detection: 253,446 m³ cut (331,494 yd³) and 60,053 m³ fill (78,546 yd³). Counting every difference: 254,047 and 60,535 m³. | Calculated. The app reads 331,390 and 78,419 yd³ on its 2 ft grid, and is tested against the check to within 0.2 percent on the 1 m grid and one percent on the 2 ft grid. |
+
+What this example cannot tell you:
+
+- It is not design against existing. There is no public design surface, so there is nothing to say about how closely the work followed the plan.
+- The seven years between the flights include everything that happened to this ground, not only the flood project: station-area construction, stockpiles, erosion and deposition in the channel.
+- Lidar does not see below water. The pond is measured down to its water surface, so the excavation under it is undercounted.
+- The stated vertical accuracy of each survey was not found in the product metadata. The agreement measured on stable ground stands in for it.
+- The city's "lowered by 5 feet" is a design description of the flood plain. The median lowering across the cells this example counts as cut is 2.72 m (8.9 ft), because that figure includes the channel and the pond excavation. The two numbers describe different things and are not a check on each other.
+
+## Estimator practice site
 
 | Item | Source | Real or simulated |
 |---|---|---|

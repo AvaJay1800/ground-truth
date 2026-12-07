@@ -1,0 +1,127 @@
+{
+ "generated": "2026-12-06",
+ "name": "Little Dry Creek at Westminster Station",
+ "place": "Westminster, Colorado, south of the rail line between Lowell and Federal Boulevards",
+ "crs": "EPSG:26913 NAD83 / UTM zone 13N, meters; elevations in meters, NAVD88",
+ "existing": {
+  "file": "westminster-2013-existing.tif",
+  "real": true,
+  "project": "CO_SoPlatteRiver_Lot5_2013",
+  "collected": "2013-10-25 to 2014-05-31",
+  "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CO_SoPlatteRiver_Lot5_2013/TIFF/USGS_one_meter_x49y441_CO_SoPlatteRiver_Lot5_2013.tif",
+  "metadata": "https://www.sciencebase.gov/catalog/item/5eaa4e0d82cefae35a22072b",
+  "product": "USGS 3DEP 1 meter bare-earth DEM, tile x49y441"
+ },
+ "asbuilt": {
+  "file": "westminster-2020-asbuilt.tif",
+  "real": true,
+  "project": "CO_DRCOG_2020_B20",
+  "collected": "2020-05-26 to 2021-03-13",
+  "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CO_DRCOG_2020_B20/TIFF/USGS_1M_13_x49y441_CO_DRCOG_2020_B20.tif",
+  "metadata": "https://www.sciencebase.gov/catalog/item/620de524d34e6c7e83baa062",
+  "product": "USGS 3DEP 1 meter bare-earth DEM, tile x49y441",
+  "changes": [
+   "shifted by +0.085 m so it matches the earlier survey on stable ground",
+   "clipped to the hand-drawn project area"
+  ]
+ },
+ "no_design_file": "No design surface is public for this project. The 2020 survey stands in for it, so the quantities are what was built.",
+ "project_area": {
+  "utm": [
+   [
+    496965,
+    4408275
+   ],
+   [
+    497075,
+    4408355
+   ],
+   [
+    497400,
+    4408140
+   ],
+   [
+    497700,
+    4407940
+   ],
+   [
+    497795,
+    4407880
+   ],
+   [
+    497795,
+    4407790
+   ],
+   [
+    497730,
+    4407765
+   ],
+   [
+    497500,
+    4407765
+   ],
+   [
+    497480,
+    4407880
+   ],
+   [
+    497400,
+    4407975
+   ],
+   [
+    497240,
+    4407985
+   ],
+   [
+    497150,
+    4408040
+   ],
+   [
+    497040,
+    4408050
+   ],
+   [
+    497030,
+    4408170
+   ],
+   [
+    496965,
+    4408200
+   ]
+  ],
+  "area_m2": 180400,
+  "how": "drawn by hand around the visible grading; not the contract limit"
+ },
+ "survey_agreement": {
+  "stable_cells": 100107,
+  "bias_removed_m": -0.085,
+  "nmad_m": 0.043,
+  "level_of_detection_m": 0.084,
+  "rules": "slope under 3 degrees in both surveys, difference under 0.5 m, at least 60 m from the project area and from any change over 1 m"
+ },
+ "independent_check": {
+  "method": "NumPy on the 1 m grid inside the project area",
+  "all_differences": {
+   "tolerance_m": 0.0,
+   "cut_m3": 254046.5,
+   "fill_m3": 60534.5,
+   "cut_area_m2": 114771,
+   "fill_area_m2": 65387
+  },
+  "beyond_level_of_detection": {
+   "tolerance_m": 0.084,
+   "cut_m3": 253446.0,
+   "fill_m3": 60053.1,
+   "cut_area_m2": 95932,
+   "fill_area_m2": 50587
+  },
+  "median_lowering_m": 2.72,
+  "deepest_cut_m": 7.01,
+  "deepest_fill_m": 5.36
+ },
+ "public_description": {
+  "text": "The project realigned Little Dry Creek, created a 2.3 acre pond and lowered the floodplain by 5 feet.",
+  "source": "City of Westminster, Little Dry Creek Project Fact Sheet (Mile High Flood District)",
+  "url": "https://www.westminsterco.gov/DocumentCenter/View/6307/Little-Dry-Creek-Project-Fact-Sheet---Mile-High-Flood-District"
+ }
+}

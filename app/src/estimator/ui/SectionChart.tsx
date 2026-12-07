@@ -1,7 +1,7 @@
 // Existing ground against the design along the section line, cut and fill shaded between them.
 import { formatLength, mToFt } from '../../math/units';
 import { niceStep, sampleSection } from '../cutfill';
-import { comparison, section, units } from '../state';
+import { comparison, designWord, section, units } from '../state';
 
 export function SectionChart({ width = 352, height = 170 }: { width?: number; height?: number }) {
   const c = comparison.value, s = section.value, u = units.value;
@@ -56,7 +56,7 @@ export function SectionChart({ width = 352, height = 170 }: { width?: number; he
         <text x={(padL + width - padR) / 2} y={height - 7} text-anchor="middle" class="tick">{len.value} {len.unit}</text>
       </svg>
       <figcaption>
-        <span class="key existing">Existing</span><span class="key design">Design</span>
+        <span class="key existing">Existing</span><span class="key design">{designWord.value}</span>
         <span>Deepest cut {f(maxCut)}, deepest fill {f(maxFill)} on this line. Heights are stretched to fit.</span>
       </figcaption>
     </figure>

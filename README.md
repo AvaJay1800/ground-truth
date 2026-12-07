@@ -10,7 +10,7 @@ Live: `https://daviddonnell.com/demos/ground-truth/` (see Deploy, below).
 
 The second app in this repo, at `/estimator/`. Load the ground as it is and the ground as designed; get a cut and fill map, quantities with a plus-or-minus, a cross-section, a haul and cost estimate, and a report you can print. It runs entirely in the browser. Project files are read on your device and never uploaded.
 
-![A cut and fill plan sheet for the sample site](docs/img/estimator-sheet.png)
+![Cut and fill plan sheet for Little Dry Creek in Westminster, Colorado, measured from two USGS lidar surveys](docs/img/estimator-westminster.png)
 
 | | |
 |---|---|
@@ -19,13 +19,18 @@ The second app in this repo, at `/estimator/`. Load the ground as it is and the 
 | Method | Both surfaces are sampled at the centers of one grid (1 ft by default on small sites) and the difference, design minus existing, is summed cell by cell. TINs are sampled exactly inside each triangle; grids are interpolated between cell centers. |
 | Adjustments | Topsoil strip depth, pavement or slab section below finished grade, a tolerance to ignore, and a surface accuracy that sets the plus-or-minus on every volume. |
 | Outputs | Cut, fill, net, graded area, deepest cut and fill in grade-stake notation (C 4.2, F 1.8); a section along any line; balance after compaction, truckloads and working days; cost from unit prices you enter (none are assumed); a PDF report, a PNG plan sheet, a CSV. |
-| Checked | 20 tests, including analytic cases (a pad cut into level ground, a tilted plane that splits into equal wedges) and the sample site, where the app agrees within one percent with an independent NumPy calculation on a different grid. |
+| Checked | 21 tests, including analytic cases (a pad cut into level ground, a tilted plane that splits into equal wedges) and both example sites, where the app agrees within one percent with an independent NumPy calculation on a different grid. |
 
-Try it without files: "Try the sample site" loads real USGS 3DEP terrain near Parker, Colorado, and a made-up building pad written as a LandXML TIN. The sample says on screen, in the report and in the export that the design is simulated.
+Try it without files. Two examples open from the first screen:
+
+- **A real job: Little Dry Creek, Westminster, Colorado.** Two USGS lidar surveys, one flown before the city and the Mile High Flood District rebuilt the creek beside the commuter rail station and one flown after. No design file is public, so the later survey stands in for the design and the result is what was built: about 331,000 yd³ cut and 78,000 yd³ fill across 44.6 acres. The app labels it "As built" everywhere. How the two surveys were prepared, and what that number does and does not include, is in [DATA_SOURCES.md](DATA_SOURCES.md).
+- **A practice site.** Real USGS terrain near Parker, Colorado, and a made-up building pad written as a LandXML TIN, to show a design file against a ground file. The app says on screen, in the report and in the export that the pad is simulated.
+
+![The practice site: a simulated building pad on real terrain](docs/img/estimator-sheet.png)
 
 What it does not do yet: read DWG (export LandXML or DXF first), reproject between coordinate systems (both files must share one), honor breaklines in point files, or use a boundary other than where the two surfaces overlap. Estimates are for planning; have a qualified estimator or engineer check before pricing work.
 
-Run it with `cd app && npm run dev`, then open `http://localhost:5173/estimator/`. The sample is rebuilt with `python pipeline/make_estimator_sample.py`.
+Run it with `cd app && npm run dev`, then open `http://localhost:5173/estimator/`. The examples are rebuilt with `python pipeline/make_westminster_sample.py` and `python pipeline/make_estimator_sample.py`.
 
 ## Why I built it
 

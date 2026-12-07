@@ -7,7 +7,7 @@ import { classing, renderLayer, stake, type Classing } from '../render';
 import { UNIT_M } from '../surface';
 import {
   calculating, comparison, compareError, hover, layer, projectName, section, sectionMode, sectionStart, sheetImage,
-  surfaces, tolerance_m, units, usingSample,
+  designAdjective, designWord, sampleWords, surfaces, tolerance_m, units,
 } from '../state';
 
 const FLAG = '#d6156f';
@@ -184,7 +184,7 @@ export function Sheet() {
             <div class="seg" role="group" aria-label="Layer">
               <button type="button" aria-pressed={layer.value === 'cutfill'} onClick={() => (layer.value = 'cutfill')}>Cut and fill</button>
               <button type="button" aria-pressed={layer.value === 'existing'} onClick={() => (layer.value = 'existing')}>Existing</button>
-              <button type="button" aria-pressed={layer.value === 'design'} onClick={() => (layer.value = 'design')}>Design</button>
+              <button type="button" aria-pressed={layer.value === 'design'} onClick={() => (layer.value = 'design')}>{designWord.value}</button>
             </div>
             <button type="button" class="btn icon" onClick={() => zoom(1.4)} aria-label="Zoom in">+</button>
             <button type="button" class="btn icon" onClick={() => zoom(1 / 1.4)} aria-label="Zoom out">−</button>
@@ -214,8 +214,8 @@ function Readout({ c }: { c: Comparison }) {
       <span>N {north.toLocaleString('en-US', { maximumFractionDigits: 1 })}</span>
       <span>E {east.toLocaleString('en-US', { maximumFractionDigits: 1 })}</span>
       <span>Existing <b>{el(c.existing[i])}</b></span>
-      <span>Design <b>{el(c.design[i])}</b></span>
-      <span class="stake">{stake(c.diff[i], u, cl.grade_m) || 'Outside the design'}</span>
+      <span>{designWord.value} <b>{el(c.design[i])}</b></span>
+      <span class="stake">{stake(c.diff[i], u, cl.grade_m) || `Outside the ${designAdjective.value} surface`}</span>
     </div>
   );
 }
@@ -223,12 +223,12 @@ function Readout({ c }: { c: Comparison }) {
 function Legend({ c }: { c: Comparison }) {
   const cl = classing(c, units.value, tolerance_m.value);
   if (layer.value !== 'cutfill') {
-    return <div class="legend"><p>{layer.value === 'existing' ? 'Existing ground' : 'Design surface over existing ground'}, shaded from the northwest. {cl.contourLabel}.</p></div>;
+    return <div class="legend"><p>{layer.value === 'existing' ? 'Existing ground' : `${designWord.value} surface over existing ground`}, shaded from the northwest. {cl.contourLabel}.</p></div>;
   }
   return (
     <div class="legend" aria-label="Legend">
       <ol>{cl.classes.map((k) => <li key={k.label}><span class="sw" style={{ background: k.color }} aria-hidden="true" />{k.label}</li>)}</ol>
-      <p>{cl.contourLabel}, design inside the graded area.</p>
+      <p>{cl.contourLabel}, {designWord.value.toLowerCase()} inside the graded area.</p>
     </div>
   );
 }
@@ -250,7 +250,7 @@ function TitleBlock({ c }: { c: Comparison }) {
       <div class="tb-name">{projectName.value || 'Untitled estimate'}</div>
       <dl>
         <div><dt>Existing</dt><dd>{e?.fileName}</dd></div>
-        <div><dt>Design</dt><dd>{d?.fileName}</dd></div>
+        <div><dt>{designWord.value}</dt><dd>{d?.fileName}</dd></div>
         <div><dt>Grid</dt><dd>{Number(cell.value)} {cell.unit} cells</dd></div>
         <div><dt>Date</dt><dd>{new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</dd></div>
       </dl>
@@ -258,7 +258,7 @@ function TitleBlock({ c }: { c: Comparison }) {
         {bar && <div class="scalebar" style={{ width: `${bar.px}px` }}><span>{bar.label}</span></div>}
         <svg class="north" viewBox="0 0 24 30" width="22" height="28" aria-label="North is up"><path d="M12 2l6 18-6-4-6 4z" fill="currentColor" /><text x="12" y="29" text-anchor="middle" font-size="8" font-weight="600" fill="currentColor">N</text></svg>
       </div>
-      {usingSample.value && <p class="tb-note">Sample: real USGS terrain. The pad design is made up.</p>}
+      {sampleWords.value && <p class="tb-note">{sampleWords.value.short}</p>}
     </div>
   );
 }
@@ -320,7 +320,7 @@ function composeSheet(c: Comparison, bm: HTMLCanvasElement, width: number): HTML
   // Left: project
   label('Earthwork estimate', cols[0] + 28 * s, ty + 46 * s);
   g.fillStyle = ink; fitText(projectName.value || 'Untitled estimate', cols[0] + 28 * s, ty + 112 * s, cols[1] - cols[0] - 56 * s, `600 ${58 * s}px "Barlow Condensed", Barlow, sans-serif`);
-  label(`${formatArea(r.area_m2, u).value} ${formatArea(r.area_m2, u).unit} graded${usingSample.value ? '. Sample: real USGS terrain, made-up pad design.' : ''}`, cols[0] + 28 * s, ty + 162 * s);
+  label(`${formatArea(r.area_m2, u).value} ${formatArea(r.area_m2, u).unit} graded${sampleWords.value ? `. ${sampleWords.value.short}` : ''}`, cols[0] + 28 * s, ty + 162 * s);
   label('Ground Truth Estimator', cols[0] + 28 * s, ty + 214 * s);
   // Middle: quantities
   const q = (name: string, m3: number, color: string, x: number) => {
@@ -339,7 +339,7 @@ function composeSheet(c: Comparison, bm: HTMLCanvasElement, width: number): HTML
   const rx = cols[2] + 28 * s, rw = cols[3] - cols[2] - 56 * s;
   const row = (kx: string, v: string, y: number) => { label(kx, rx, y); g.fillStyle = ink; fitText(v, rx + 110 * s, y, rw - 110 * s, `500 ${22 * s}px Barlow, sans-serif`); };
   row('Existing', e?.fileName ?? '', ty + 50 * s);
-  row('Design', d?.fileName ?? '', ty + 92 * s);
+  row(designWord.value, d?.fileName ?? '', ty + 92 * s);
   row('Grid', `${Number(formatLength(c.grid.cell, u, 2).value)} ${u === 'us' ? 'ft' : 'm'} cells, ${cl.contourLabel}`, ty + 134 * s);
   row('Date', new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }), ty + 176 * s);
   label('Estimate only. Verify before bidding.', rx, ty + 218 * s);

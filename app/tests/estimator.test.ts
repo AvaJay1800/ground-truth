@@ -214,3 +214,26 @@ describe('the sample site', () => {
     expect(c.result.max_cut_m / 0.3048006).toBeCloseTo(check.max_cut_ft, 0);
   });
 });
+
+describe('the Westminster example', () => {
+  // Two real USGS lidar surveys of Little Dry Creek, prepared by pipeline/make_westminster_sample.py.
+  const dir = resolve(import.meta.dirname, '..', 'public', 'samples');
+  const buf = (name: string) => { const b = readFileSync(resolve(dir, name)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
+  it('reads both surveys in meters and matches the independent check', async () => {
+    const info = JSON.parse(readFileSync(resolve(dir, 'westminster.json'), 'utf8'));
+    const existing = await loadSurface('westminster-2013-existing.tif', buf('westminster-2013-existing.tif'));
+    const asbuilt = await loadSurface('westminster-2020-asbuilt.tif', buf('westminster-2020-asbuilt.tif'));
+    expect(existing.hUnit).toBe('m'); expect(asbuilt.hUnit).toBe('m');
+    const lod = info.survey_agreement.level_of_detection_m;
+    const check = info.independent_check.beyond_level_of_detection;
+    // On the surveys' own 1 m grid the answer should match almost exactly.
+    const native = compare(existing, asbuilt, { ...settings, cell_m: 1, tolerance_m: lod }, false);
+    expect(Math.abs(native.result.cut_m3 / check.cut_m3 - 1)).toBeLessThan(0.002);
+    expect(Math.abs(native.result.fill_m3 / check.fill_m3 - 1)).toBeLessThan(0.002);
+    expect(native.result.area_m2).toBeCloseTo(info.project_area.area_m2, -1);
+    // On the 2 ft grid the app picks in US units, within one percent.
+    const us = compare(existing, asbuilt, { ...settings, cell_m: null, tolerance_m: lod }, true);
+    expect(Math.abs(us.result.cut_m3 / check.cut_m3 - 1)).toBeLessThan(0.01);
+    expect(Math.abs(us.result.fill_m3 / check.fill_m3 - 1)).toBeLessThan(0.01);
+  });
+});

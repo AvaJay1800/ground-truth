@@ -4,7 +4,7 @@ import { formatArea, formatLength, formatVolume } from '../../math/units';
 import { currentHaul } from '../actions';
 import { stake } from '../render';
 import { UNIT_WORD } from '../surface';
-import { accuracy_m, comparison, hoursPerDay, nTrucks, projectName, section, strip_m, subgrade_m, surfaces, tolerance_m, units, usingSample } from '../state';
+import { accuracy_m, comparison, hoursPerDay, nTrucks, projectName, sampleWords, designAdjective, designWord, section, strip_m, subgrade_m, surfaces, tolerance_m, units } from '../state';
 import { SectionChart } from './SectionChart';
 
 export function Report({ image }: { image: string | null }) {
@@ -21,7 +21,7 @@ export function Report({ image }: { image: string | null }) {
         <p class="kind">Earthwork estimate</p>
         <h1>{projectName.value || 'Untitled estimate'}</h1>
         <p>{new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}. Prepared with Ground Truth Estimator.</p>
-        {usingSample.value && <p class="flagline">Sample data: the terrain is real USGS lidar; the design surface is made up for demonstration.</p>}
+        {sampleWords.value && <p class="flagline">{sampleWords.value.report}</p>}
       </header>
       <table class="headline">
         <tbody>
@@ -37,15 +37,15 @@ export function Report({ image }: { image: string | null }) {
       <table class="plain">
         <tbody>
           <tr><th>Existing ground</th><td>{e.fileName}. {e.detail}. Horizontal {UNIT_WORD[e.hUnit]}, elevation {UNIT_WORD[e.vUnit]}{e.unitsAssumed ? ' (assumed)' : ''}.</td></tr>
-          <tr><th>Design surface</th><td>{d.fileName}. {d.detail}. Horizontal {UNIT_WORD[d.hUnit]}, elevation {UNIT_WORD[d.vUnit]}{d.unitsAssumed ? ' (assumed)' : ''}.</td></tr>
+          <tr><th>{designWord.value === 'As built' ? 'As-built surface' : 'Design surface'}</th><td>{d.fileName}. {d.detail}. Horizontal {UNIT_WORD[d.hUnit]}, elevation {UNIT_WORD[d.vUnit]}{d.unitsAssumed ? ' (assumed)' : ''}.</td></tr>
         </tbody>
       </table>
       <h2>Method and adjustments</h2>
       <table class="plain">
         <tbody>
-          <tr><th>Method</th><td>Both surfaces sampled on one {l(c.grid.cell)} grid ({c.result.cells.toLocaleString('en-US')} cells compared). Difference is design minus existing, summed cell by cell.</td></tr>
+          <tr><th>Method</th><td>Both surfaces sampled on one {l(c.grid.cell)} grid ({c.result.cells.toLocaleString('en-US')} cells compared). Difference is {designWord.value.toLowerCase()} minus existing, summed cell by cell.</td></tr>
           <tr><th>Topsoil strip</th><td>{strip_m.value > 0 ? `${l(strip_m.value)} over the graded area` : 'None'}</td></tr>
-          <tr><th>Pavement or slab section</th><td>{subgrade_m.value > 0 ? `${l(subgrade_m.value)} below the design surface` : 'None: the design surface is the earthwork target'}</td></tr>
+          <tr><th>Pavement or slab section</th><td>{subgrade_m.value > 0 ? `${l(subgrade_m.value)} below the ${designAdjective.value} surface` : `None: the ${designAdjective.value} surface is the earthwork target`}</td></tr>
           <tr><th>Surface accuracy</th><td>{l(accuracy_m.value)}, applied to every counted cell for the ± range</td></tr>
           <tr><th>Ignored below</th><td>{tolerance_m.value > 0 ? l(tolerance_m.value) : 'Nothing: every difference is counted'}</td></tr>
         </tbody>

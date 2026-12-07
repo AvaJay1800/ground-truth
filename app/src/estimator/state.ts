@@ -12,8 +12,32 @@ export const loadError = { existing: signal<string | null>(null), design: signal
 
 export const projectName = signal('');
 export const units = signal<UnitSystem>('us');
-/** True once the sample has been loaded, so the screen can say the design is made up. */
-export const usingSample = signal(false);
+/** Which built-in example is loaded, if any, so every view can say what is real and what is not. */
+export type SampleId = 'pad' | 'westminster';
+export const sample = signal<SampleId | null>(null);
+
+export interface SampleWords { short: string; long: string; report: string; }
+const SAMPLE_WORDS: Record<SampleId, SampleWords> = {
+  pad: {
+    short: 'Practice site: real USGS terrain. The pad design is made up.',
+    long: 'You are looking at the practice site. The terrain is real USGS lidar near Parker, Colorado. The building pad is made up.',
+    report: 'Practice data: the terrain is real USGS lidar; the design surface is made up for demonstration.',
+  },
+  westminster: {
+    short: 'Real USGS lidar, 2013 and 2020. As built, not a design.',
+    long: 'A real job. Both surfaces are USGS lidar over Little Dry Creek in Westminster, Colorado: one flown between October 2013 and May 2014, one between May 2020 and March 2021. '
+      + 'No design file is public, so the later survey stands in for the design and these are the quantities that were built. '
+      + 'The later surface was shifted 0.28 ft (0.085 m) to agree with the earlier one on ground that did not move, and clipped to a project area drawn by hand around the grading. '
+      + 'Lidar does not see below water, so the pond counts only down to its water surface.',
+    report: 'Real data: two USGS lidar surveys of Little Dry Creek in Westminster, Colorado (2013 to 2014, and 2020 to 2021). The later survey stands in for a design surface, so these are as-built quantities. '
+      + 'It was shifted 0.28 ft (0.085 m) to match the earlier survey on stable ground and clipped to a hand-drawn project area. The pond is measured to its water surface.',
+  },
+};
+export const sampleWords = computed<SampleWords | null>(() => (sample.value ? SAMPLE_WORDS[sample.value] : null));
+/** What the second surface is called. For the Westminster example it is the site as built. */
+export const designWord = computed(() => (sample.value === 'westminster' ? 'As built' : 'Design'));
+/** The same word inside a sentence: "the as-built surface", "the design surface". */
+export const designAdjective = computed(() => (sample.value === 'westminster' ? 'as-built' : 'design'));
 
 // Settings, stored in meters whatever the display units.
 export const cellChoice = signal<number | null>(null);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { loadFile, loadSample, startAutoCompare } from '../actions';
+import { loadFile, loadSample, loadWestminster, startAutoCompare } from '../actions';
 import { formatOf } from '../load';
 import { comparison, loading, projectName, sheetImage, surfaces, units } from '../state';
 import { Panel } from './Panel';
@@ -58,8 +58,11 @@ export function App() {
               <div class="empty">
                 <h1>Cut and fill from your own surfaces</h1>
                 <p>Drop an existing-ground file and a design file anywhere on this page. LandXML, GeoTIFF, DXF and point files all work, in feet or meters.</p>
-                <button type="button" class="btn primary" onClick={() => void loadSample()}>Try the sample site</button>
-                <p class="fine">The sample is real USGS terrain near Parker, Colorado, with a made-up building pad.</p>
+                <div class="row">
+                  <button type="button" class="btn primary" onClick={() => void loadWestminster()}>Open a real job: Little Dry Creek</button>
+                  <button type="button" class="btn" onClick={() => void loadSample()}>Open the practice site</button>
+                </div>
+                <p class="fine">Little Dry Creek is two real USGS lidar surveys of a flood project in Westminster, Colorado, 2013 and 2020. The practice site is real terrain near Parker with a made-up building pad.</p>
               </div>
             )}
           </div>

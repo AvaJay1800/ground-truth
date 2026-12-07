@@ -9,7 +9,7 @@ import { UNIT_M, type LinearUnit } from './surface';
 import {
   accuracy_m, calculating, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks,
   priceCut, priceExport, priceFill, priceImport, projectName, section, sectionMode, sectionStart, sheetImage, soilId,
-  strip_m, subgrade_m, surfaces, tolerance_m, truckId, units, usingSample, type Slot,
+  sample, strip_m, subgrade_m, surfaces, tolerance_m, truckId, units, type Slot,
 } from './state';
 
 function adopt(slot: Slot, s: LoadedSurface) {
@@ -33,8 +33,16 @@ export async function loadBuffer(slot: Slot, name: string, buffer: ArrayBuffer):
   }
 }
 
+const DEFAULT_ACCURACY_M = 0.03048006096;
+
+/** Leaving a built-in example: its tolerance and accuracy were specific to that data. */
+function leaveSample(): void {
+  if (sample.value === 'westminster') { tolerance_m.value = 0; accuracy_m.value = DEFAULT_ACCURACY_M; }
+  sample.value = null;
+}
+
 export async function loadFile(slot: Slot, file: File): Promise<void> {
-  usingSample.value = false;
+  leaveSample();
   await loadBuffer(slot, file.name, await file.arrayBuffer());
 }
 
@@ -50,17 +58,46 @@ export async function loadSample(): Promise<void> {
     await loadBuffer('design', 'sample-design-grade.xml', d);
     // The generator wrote this GeoTIFF in US survey feet, horizontal and vertical (see sample.json).
     setSurfaceUnits('existing', 'usft', 'usft');
-    usingSample.value = true;
-    if (!projectName.value) projectName.value = 'Sample site: building pad';
+    leaveSample();
+    sample.value = 'pad';
+    projectName.value = 'Practice site: building pad';
   } catch (e) {
     loadError.existing.value = `The sample could not be loaded: ${(e as Error).message}`;
     loading.existing.value = loading.design.value = false;
   }
 }
 
+/** The real example: Little Dry Creek in Westminster, Colorado, from two USGS lidar surveys. */
+export async function loadWestminster(): Promise<void> {
+  const base = `${import.meta.env.BASE_URL}samples/`;
+  loading.existing.value = loading.design.value = true;
+  try {
+    const [e, d, info] = await Promise.all([
+      fetch(`${base}westminster-2013-existing.tif`).then((r) => r.arrayBuffer()),
+      fetch(`${base}westminster-2020-asbuilt.tif`).then((r) => r.arrayBuffer()),
+      fetch(`${base}westminster.json`).then((r) => r.json()),
+    ]);
+    await loadBuffer('existing', 'USGS lidar 2013.tif', e);
+    await loadBuffer('design', 'USGS lidar 2020.tif', d);
+    // Both files are UTM zone 13N in meters with NAVD88 elevations in meters (see westminster.json).
+    setSurfaceUnits('existing', 'm', 'm');
+    setSurfaceUnits('design', 'm', 'm');
+    // The two surveys agree to this level on ground that did not move; smaller differences are noise.
+    const lod = Number(info?.survey_agreement?.level_of_detection_m) || 0.084;
+    tolerance_m.value = lod;
+    accuracy_m.value = lod;
+    units.value = 'us';
+    sample.value = 'westminster';
+    projectName.value = 'Little Dry Creek, Westminster CO';
+  } catch (e) {
+    loadError.existing.value = `The Westminster example could not be loaded: ${(e as Error).message}`;
+    loading.existing.value = loading.design.value = false;
+  }
+}
+
 export function removeSurface(slot: Slot): void {
   surfaces[slot].value = null; loadError[slot].value = null; comparison.value = null; compareError.value = null;
-  if (slot === 'existing') usingSample.value = false;
+  leaveSample();
 }
 
 /** Re-read a multi-surface LandXML or a points file with a different choice. */
@@ -82,7 +119,7 @@ export function setSurfaceUnits(slot: Slot, hUnit: LinearUnit, vUnit: LinearUnit
 export function setLevelPad(elevation: number): void {
   const e = surfaces.existing.value;
   if (!e || !Number.isFinite(elevation)) return;
-  usingSample.value = false;
+  leaveSample();
   adopt('design', flatSurface(elevation, e.surface.bbox, e.hUnit, e.vUnit));
 }
 
@@ -141,7 +178,7 @@ export function exportCsv(): void {
   const rows: Array<[string, string, string]> = [
     ['Project', projectName.value || '', ''],
     ['Existing ground', e.fileName, e.detail],
-    ['Design surface', d.fileName, d.detail],
+    [sample.value === 'westminster' ? 'As-built surface' : 'Design surface', d.fileName, d.detail],
     ['Grid cell', l(c.grid.cell).value, l(c.grid.cell).unit],
     ['Graded area', a(r.area_m2).value, a(r.area_m2).unit],
     ['Cut (bank)', v(r.cut_m3).value, v(r.cut_m3).unit],

@@ -2,6 +2,39 @@
 
 Dated notes on what was built, what went wrong, what I learned, and one clip-worthy moment per phase.
 
+## 2026-12-06 — A real job for the estimator: Little Dry Creek, Westminster
+
+The practice site has a pad I made up. David asked for something real and local. Little Dry Creek beside Westminster Station was regraded between two public lidar flights, so the before and after are both on the USGS shelf.
+
+**Built**
+
+- `pipeline/make_westminster_sample.py`: reads a 960 by 720 m window of two USGS 3DEP 1 m DEMs (flown 2013 to 2014 and 2020 to 2021) straight from the public bucket by range request, measures how the surveys disagree on ground that did not move, removes that bias, clips the later survey to a hand-drawn project area, and writes both as GeoTIFFs with an independent NumPy check.
+- A second entry on the estimator's first screen, "Open a real job: Little Dry Creek." It loads the two surveys, sets the tolerance and the surface accuracy to the measured level of detection, and renames "Design" to "As built" in the panel, the title block, the section chart and the report.
+- One new test (61 in the app): the app's totals against the independent check, on the native 1 m grid and on the 2 ft grid a US user gets.
+
+**Problems hit**
+
+- The first window I cut missed most of the project and reported 66,000 yd³ of cut. Looking at the difference image, not the number, showed the grading running off the edge. The bounded project area gives about 331,000 yd³.
+- Differencing the whole window counts every roof edge, parking lot and tree the two bare-earth models disagree on. The project area exists to keep that noise out, and it is drawn by hand, so it is documented as a choice and not a boundary of record.
+- The two surveys sit 0.085 m apart on flat, unchanged ground. Across 18 hectares that offset alone is about 15,000 m³ of earth that never moved.
+
+**Learned**
+
+- Before comparing two surveys, compare them where nothing happened. The bias and the scatter on stable ground are the real accuracy figures, and they came from the data when the metadata did not give them.
+- A public before-and-after pair is not a design and an as-built. Calling the second surface "As built" in every label keeps the example honest about what kind of number it is.
+- The city says the flood plain was lowered by 5 feet. The median lowering across the cells counted as cut is 8.9 ft, because that includes the channel and the pond. Those describe different things, so the app shows the measurement and the docs give the city's sentence as context, not as a check.
+
+**Clip-worthy moment**
+
+Click "Open a real job" and a creek corridor appears in blue where the flood plain was dug out, with the new embankments in orange beside it, and 331,390 cubic yards in the title block. A section line across the valley shows the 2013 ground as a dashed line sitting up to 17.7 ft above the 2020 ground.
+
+**Assumed**
+
+- The hand-drawn project area, 18.0 ha, is where the project's grading is. It is not the contract limit.
+- The 2020 survey is shifted by a single constant. Any tilt between the surveys is not modeled.
+- Level of detection is 1.96 times the NMAD on stable ground (0.084 m), applied the same everywhere, including slopes where lidar is less certain.
+- The pond counts only to its water surface.
+
 ## 2026-12-06 — Ground Truth Estimator: bring your own surfaces
 
 The Oso demo answers "what changed here." The question a contractor asks is "what changes on my site." This entry turns the engine into a tool: load an existing-ground file and a design file, get the cut and fill map.

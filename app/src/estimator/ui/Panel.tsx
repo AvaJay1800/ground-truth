@@ -14,7 +14,7 @@ import { UNIT_LABEL, UNIT_M, type LinearUnit } from '../surface';
 import {
   accuracy_m, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks, priceCut,
   priceExport, priceFill, priceImport, section, sectionMode, sectionStart, soilId, strip_m, subgrade_m, surfaces,
-  tolerance_m, truckId, units, usingSample, type Slot,
+  designAdjective, designWord, sampleWords, tolerance_m, truckId, units, type Slot,
 } from '../state';
 import { SectionChart } from './SectionChart';
 
@@ -36,7 +36,7 @@ function SurfaceSlot({ slot, step }: { slot: Slot; step: number }) {
 
   return (
     <section class="step">
-      <h2><span class="num" aria-hidden="true">{step}</span>{SLOT_TEXT[slot].title}</h2>
+      <h2><span class="num" aria-hidden="true">{step}</span>{slot === 'design' && designWord.value === 'As built' ? 'As-built surface' : SLOT_TEXT[slot].title}</h2>
       {!s && (
         <div class={`drop ${over ? 'over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
           <p>{SLOT_TEXT[slot].hint}</p>
@@ -163,7 +163,7 @@ function Quantities() {
         </tbody>
       </table>
       <p class="note">Bank volumes, as the ground sits, before swell or compaction. The ± applies your surface accuracy to every cell that counted, so it is cautious.</p>
-      {usingSample.value && <p class="note sample">You are looking at the sample. The terrain is real USGS lidar near Parker, Colorado. The building pad is made up.</p>}
+      {sampleWords.value && <p class="note sample">{sampleWords.value.long}</p>}
     </section>
   );
 }
@@ -175,7 +175,7 @@ function SectionTool() {
   return (
     <section class="step">
       <h2>Cross-section</h2>
-      {!section.value && <p class="hint">Draw a line across the site to see existing ground against the design along it.</p>}
+      {!section.value && <p class="hint">Draw a line across the site to see existing ground against the {designAdjective.value} surface along it.</p>}
       <div class="row">
         <button type="button" class={`btn ${placing ? 'flag' : ''}`} aria-pressed={placing} onClick={() => { if (placing) { sectionMode.value = 'off'; sectionStart.value = null; } else { sectionMode.value = 'first'; } }}>
           {placing ? 'Cancel' : section.value ? 'Draw another' : 'Draw a section line'}
