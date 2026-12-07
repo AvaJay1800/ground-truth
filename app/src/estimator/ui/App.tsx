@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'preact/hooks';
 import { loadFile, loadSample, loadWestminster, startAutoCompare } from '../actions';
 import { formatOf } from '../load';
-import { comparison, loading, projectName, sheetImage, surfaces, units } from '../state';
-import { Panel } from './Panel';
+import { comparison, loading, projectName, sheetImage, surfaces, units, view, type ReportStyle } from '../state';
+import { Panel, SampleFiles } from './Panel';
 import { Report } from './Report';
 import { Sheet } from './Sheet';
+import { Worksheet } from './Worksheet';
 
 export function App() {
   const [reportImage, setReportImage] = useState<string | null>(null);
+  const [reportStyle, setReportStyle] = useState<ReportStyle>('bid');
 
   useEffect(() => startAutoCompare(), []);
 
@@ -25,17 +27,18 @@ export function App() {
     return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
   }, []);
 
-  const prepareReport = () => {
-    const cv = sheetImage.current?.(1800);
+  const prepareReport = (style: ReportStyle = 'bid') => {
+    const cv = sheetImage.current?.(1800, style);
+    setReportStyle(style);
     setReportImage(cv ? cv.toDataURL('image/png') : null);
   };
-  const print = () => {
-    prepareReport();
+  const print = (style: ReportStyle) => {
+    prepareReport(style);
     // Let the report render with its image before the print dialog opens.
     requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
   };
   // Development only: fill the report without opening the print dialog.
-  if (import.meta.env.DEV) (window as unknown as { __prepareReport?: () => void }).__prepareReport = prepareReport;
+  if (import.meta.env.DEV) (window as unknown as { __prepareReport?: (style?: ReportStyle) => void }).__prepareReport = prepareReport;
 
   const empty = !surfaces.existing.value && !surfaces.design.value && !comparison.value;
   return (
@@ -48,12 +51,19 @@ export function App() {
             <button type="button" aria-pressed={units.value === 'us'} onClick={() => (units.value = 'us')}>ft, yd³</button>
             <button type="button" aria-pressed={units.value === 'metric'} onClick={() => (units.value = 'metric')}>m, m³</button>
           </div>
+          {comparison.value && (
+            <div class="seg" role="group" aria-label="View">
+              <button type="button" aria-pressed={view.value === 'plan'} onClick={() => (view.value = 'plan')}>Plan</button>
+              <button type="button" aria-pressed={view.value === 'worksheet'} onClick={() => (view.value = 'worksheet')}>Worksheet</button>
+            </div>
+          )}
           <span class="private" title="Files are read by this page on your device. Nothing is sent to a server.">Your files stay on this device</span>
         </header>
         <main class="work">
           <Panel onPrint={print} />
           <div class="sheet-wrap">
             <Sheet />
+            {comparison.value && view.value === 'worksheet' && <Worksheet />}
             {empty && !loading.existing.value && (
               <div class="empty">
                 <h1>Cut and fill from your own surfaces</h1>
@@ -63,12 +73,13 @@ export function App() {
                   <button type="button" class="btn" onClick={() => void loadSample()}>Open the practice site</button>
                 </div>
                 <p class="fine">Little Dry Creek is two real USGS lidar surveys of a flood project in Westminster, Colorado, 2013 and 2020. The practice site is real terrain near Parker with a made-up building pad.</p>
+                <SampleFiles which="westminster" />
               </div>
             )}
           </div>
         </main>
       </div>
-      <Report image={reportImage} />
+      <Report image={reportImage} style={reportStyle} />
     </>
   );
 }

@@ -1,9 +1,9 @@
 // The left panel: load two surfaces, adjust a few settings, read the quantities.
 import { useRef, useState } from 'preact/hooks';
 import { SOILS, TRUCKS } from '../../content/haulDefaults';
-import { formatArea, formatLength, formatVolume, mToFt } from '../../math/units';
+import { formatArea, formatLength, formatVolume, mToFt, lengthNumber } from '../../math/units';
 import {
-  currentHaul, exportCsv, exportPng, loadFile, priceFromPerM3, priceToPerM3, removeSurface, reread,
+  currentHaul, exportPng, exportStyleCsv, loadFile, priceFromPerM3, priceToPerM3, removeSurface, reread,
   setLevelPad, setSurfaceUnits,
 } from '../actions';
 import { CELL_CHOICES_FT, CELL_CHOICES_M } from '../compare';
@@ -14,7 +14,8 @@ import { UNIT_LABEL, UNIT_M, type LinearUnit } from '../surface';
 import {
   accuracy_m, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks, priceCut,
   priceExport, priceFill, priceImport, section, sectionMode, sectionStart, soilId, strip_m, subgrade_m, surfaces,
-  designAdjective, designWord, sampleWords, tolerance_m, truckId, units, type Slot,
+  designAdjective, designWord, gate, gateMode, layer, movePlan, sample, sampleWords, squareChoice, squareSizes, takeoffData, tolerance_m, truckId, units, view,
+  type ReportStyle, type Slot,
 } from '../state';
 import { SectionChart } from './SectionChart';
 
@@ -163,10 +164,85 @@ function Quantities() {
         </tbody>
       </table>
       <p class="note">Bank volumes, as the ground sits, before swell or compaction. The ± applies your surface accuracy to every cell that counted, so it is cautious.</p>
+      <button type="button" class="link" onClick={() => (view.value = 'worksheet')}>See how these were worked out</button>
       {sampleWords.value && <p class="note sample">{sampleWords.value.long}</p>}
+      {sample.value && <SampleFiles />}
     </section>
   );
 }
+
+/** The example's own files, so a visitor can load them the way they would load their own. */
+const SAMPLE_FILES = {
+  westminster: [
+    { href: 'samples/westminster-2013-existing.tif', name: 'little-dry-creek-2013-existing.tif', label: '2013 survey, existing ground (GeoTIFF, 1 MB)' },
+    { href: 'samples/westminster-2020-asbuilt.tif', name: 'little-dry-creek-2020-as-built.tif', label: '2020 survey, as built (GeoTIFF, 0.3 MB)' },
+  ],
+  pad: [
+    { href: 'samples/sample-existing-ground.tif', name: 'practice-existing-ground.tif', label: 'Existing ground (GeoTIFF)' },
+    { href: 'samples/sample-design-grade.xml', name: 'practice-design-grade.xml', label: 'Design grade (LandXML)' },
+  ],
+} as const;
+
+export function SampleFiles({ which }: { which?: keyof typeof SAMPLE_FILES }) {
+  const id = which ?? sample.value;
+  if (!id) return null;
+  return (
+    <p class="note files">
+      Want to load these yourself? Download {SAMPLE_FILES[id].map((f, i) => (
+        <span key={f.href}>{i > 0 ? ' and ' : ''}<a href={`${import.meta.env.BASE_URL}${f.href}`} download={f.name}>{f.label}</a></span>
+      ))}, then drop them on this page.{id === 'westminster' ? ' Both are in meters. Loaded as your own files they start with no tolerance, so the totals come out a little higher.' : ''}
+    </p>
+  );
+}
+
+function MovementFold() {
+  const t = takeoffData.value, plan = movePlan.value, sizes = squareSizes.value, u = units.value;
+  if (!t || !plan || !sizes) return null;
+  const lu = u === 'us' ? 'ft' : 'm';
+  const len = (m: number) => `${lengthNumber(m, u, 0)} ${lu}`;
+  const v = (m3: number) => `${formatVolume(m3, u).value} ${formatVolume(1, u).unit}`;
+  const count = t.squares.filter((q) => q.cells).length;
+  const show = (sheet: 'takeoff' | 'haul') => { layer.value = sheet; view.value = 'plan'; };
+  return (
+    <details class="fold">
+      <summary>Squares and earth movement<span>{count.toLocaleString('en-US')} squares of {len(t.size_m)}, average haul {len(plan.avgHaul_m)}</span></summary>
+      <div class="fold-body">
+        <p class="hint">The site is cut into squares. Each square uses its own cut first; the rest goes to the squares that are short by the shortest total haul.</p>
+        <label class="field">Square size
+          <select value={squareChoice.value === null ? 'auto' : String(squareChoice.value)} onChange={(e) => { const x = (e.target as HTMLSelectElement).value; squareChoice.value = x === 'auto' ? null : Number(x); }}>
+            <option value="auto">Automatic ({len(sizes.auto)})</option>
+            {sizes.choices.map((m) => <option value={String(m)} key={m}>{len(m)}</option>)}
+          </select>
+        </label>
+        <ul class="balance">
+          <li>Moved on site: <b>{v(plan.reuse_bank_m3)}</b> bank, an average of <b>{len(plan.avgHaul_m)}</b>.</li>
+          {plan.site_bank_m3 > 0 && <li>Longest move between squares: <b>{len(plan.maxHaul_m)}</b>.</li>}
+          {plan.out_bank_m3 > 0 && <li>Leaves the site: <b>{v(plan.out_bank_m3)}</b> bank.</li>}
+          {plan.in_bank_m3 > 0 && <li>Brought in: <b>{v(plan.in_bank_m3)}</b> bank.</li>}
+        </ul>
+        <h3>Site gate</h3>
+        <p class="hint">{gate.value ? 'Earth leaving or arriving is routed to the gate you placed.' : 'Mark where trucks enter and leave, and the plan will route surplus and imported fill through it.'}</p>
+        <div class="row">
+          <button type="button" class={`btn ${gateMode.value ? 'flag' : ''}`} aria-pressed={gateMode.value} onClick={() => { gateMode.value = !gateMode.value; if (gateMode.value) show('haul'); }}>
+            {gateMode.value ? 'Cancel' : gate.value ? 'Move the gate' : 'Place the gate'}
+          </button>
+          {gate.value && <button type="button" class="link" onClick={() => (gate.value = null)}>Remove</button>}
+        </div>
+        <div class="row see">
+          <button type="button" class="btn" onClick={() => show('takeoff')}>Show the takeoff grid</button>
+          <button type="button" class="btn" onClick={() => show('haul')}>Show the haul plan</button>
+        </div>
+        <p class="note">Distances are straight lines between the center of the cut in one square and the center of the fill in another. Real haul roads are longer.</p>
+      </div>
+    </details>
+  );
+}
+
+const STYLES: Array<{ id: ReportStyle; name: string; who: string }> = [
+  { id: 'bid', name: 'Bid summary', who: 'For pricing the job. Quantities with their range, adjustments, balance, trucks and cost on the cut and fill map.' },
+  { id: 'takeoff', name: 'Takeoff worksheet', who: 'For checking the numbers. Cut and fill in every square and at every depth, so each total can be traced.' },
+  { id: 'haul', name: 'Haul plan', who: 'For the field. Which squares feed which, how far, and what leaves or comes in.' },
+];
 
 function SectionTool() {
   const c = comparison.value;
@@ -259,7 +335,7 @@ function HaulCostFold() {
   );
 }
 
-export function Panel({ onPrint }: { onPrint(): void }) {
+export function Panel({ onPrint }: { onPrint(style: ReportStyle): void }) {
   const c = comparison.value;
   const empty = !surfaces.existing.value && !surfaces.design.value;
   return (
@@ -275,15 +351,25 @@ export function Panel({ onPrint }: { onPrint(): void }) {
       <Quantities />
       {c && <Settings />}
       <SectionTool />
+      <MovementFold />
       <HaulCostFold />
       {c && (
         <section class="step exports">
           <h2>Take it with you</h2>
-          <div class="row">
-            <button type="button" class="btn primary" onClick={onPrint}>Print or save a PDF report</button>
-            <button type="button" class="btn" onClick={exportPng}>Map as PNG</button>
-            <button type="button" class="btn" onClick={exportCsv}>Quantities as CSV</button>
-          </div>
+          <p class="hint">Three ways to hand the same estimate over, each as a PDF, a PNG sheet and a CSV.</p>
+          <ul class="styles">
+            {STYLES.map((st) => (
+              <li key={st.id}>
+                <h3>{st.name}</h3>
+                <p>{st.who}</p>
+                <div class="row">
+                  <button type="button" class="btn" onClick={() => onPrint(st.id)} aria-label={`${st.name}: print or save as PDF`}>PDF</button>
+                  <button type="button" class="btn" onClick={() => exportPng(st.id)} aria-label={`${st.name}: sheet as PNG`}>PNG</button>
+                  <button type="button" class="btn" onClick={() => exportStyleCsv(st.id)} aria-label={`${st.name}: data as CSV`}>CSV</button>
+                </div>
+              </li>
+            ))}
+          </ul>
           <p class="note">An estimate, not a bid. Volumes depend on the surfaces you loaded, their accuracy and the adjustments above. Have a qualified estimator or engineer check before pricing work.</p>
         </section>
       )}

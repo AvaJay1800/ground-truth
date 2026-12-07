@@ -143,7 +143,7 @@ h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
 .sheet-frame canvas:active { cursor: grabbing; }
 .sheet.placing canvas { cursor: crosshair; }
 .sheet-tools { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; align-items: center; }
-.readout { position: absolute; top: 12px; left: 12px; right: 330px; display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--graphite); background: rgba(251, 252, 250, 0.9); padding: 6px 10px; border: 1px solid var(--rule); width: fit-content; max-width: calc(100% - 350px); pointer-events: none; }
+.readout { position: absolute; top: 54px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--graphite); background: rgba(251, 252, 250, 0.9); padding: 6px 10px; border: 1px solid var(--rule); width: fit-content; max-width: calc(100% - 24px); pointer-events: none; }
 .readout b { color: var(--ink); font-weight: 600; }
 .readout .stake { font-family: var(--cond); font-size: 17px; font-weight: 600; color: var(--ink); line-height: 1.15; }
 .legend { position: absolute; left: 12px; bottom: 12px; background: rgba(251, 252, 250, 0.94); border: 1px solid var(--rule); padding: 9px 11px; font-size: 13px; max-width: 250px; pointer-events: none; }
@@ -152,6 +152,13 @@ h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
 .legend .sw { width: 22px; height: 12px; border: 1px solid rgba(23, 33, 43, 0.25); flex: none; }
 .legend p { color: var(--graphite); margin-top: 6px; font-size: 12.5px; }
 .legend ol + p { border-top: 1px solid var(--rule-soft); padding-top: 6px; }
+.legend .lead { font-family: var(--cond); font-size: 17px; font-weight: 600; color: var(--ink); margin: 0 0 2px; }
+.legend .nudge { color: var(--ink); border-left: 3px solid var(--flag); padding-left: 7px; }
+.legend .keys { list-style: none; display: grid; gap: 4px; margin: 4px 0 2px; }
+.legend .keys li { align-items: center; }
+.legend .ln { flex: none; width: 26px; border-top: 3px solid var(--ink); }
+.legend .ln.dash { border-top: 3px dashed var(--graphite); }
+.legend .bx { flex: none; width: 26px; height: 12px; border: 1.5px solid var(--ink); background: var(--paper, #fbfcfa); }
 
 .titleblock { position: absolute; right: -1.5px; bottom: -1.5px; width: 300px; background: var(--sheet); border: 1.5px solid var(--ink); pointer-events: none; }
 .tb-name { font-family: var(--cond); font-size: 23px; font-weight: 600; line-height: 1.15; padding: 9px 12px 8px; border-bottom: 1px solid var(--ink); overflow-wrap: anywhere; }
@@ -167,7 +174,6 @@ h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
 .tb-note { font-size: 12px; color: var(--ink); padding: 6px 12px 7px; border-top: 1px solid var(--rule); border-left: 3px solid var(--flag); }
 
 @container (max-width: 880px) {
-  .readout { top: 54px; right: 12px; max-width: calc(100% - 24px); }
   .titleblock { width: 250px; }
   .legend { max-width: 215px; font-size: 12.5px; }
 }
@@ -184,7 +190,7 @@ h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
 }
 
 .sheet.placing .readout.muted { display: none; }
-.placing-hint { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); background: var(--flag); color: #fff; padding: 6px 12px; font-weight: 500; font-size: 14px; border-radius: 3px; white-space: nowrap; }
+.placing-hint { position: absolute; left: 50%; top: 56px; z-index: 3; transform: translateX(-50%); background: var(--flag); color: #fff; padding: 6px 12px; font-weight: 500; font-size: 14px; border-radius: 3px; white-space: nowrap; }
 .working { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--ink); color: var(--sheet); padding: 8px 16px; font-weight: 500; border-radius: 3px; }
 .sheet-message { position: absolute; inset: 0; display: grid; place-content: center; gap: 10px; padding: 40px; max-width: 640px; margin: 0 auto; }
 .sheet-message h2 { font-family: var(--cond); font-size: 28px; font-weight: 600; }
@@ -199,6 +205,62 @@ h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
 .empty .fine { font-size: 14px; }
 .empty .btn { font-size: 17px; padding: 10px 18px; }
 
+/* Panel: example files, movement, export styles */
+.step .link { margin-top: 8px; display: inline-block; }
+.note.files a, .fine a { color: var(--ink); text-underline-offset: 2px; }
+.empty .note.files { font-size: 14px; margin-top: -6px; }
+.row.see { margin-top: 12px; }
+.styles { list-style: none; margin-top: 10px; border-top: 1px solid var(--ink); }
+.styles li { padding: 11px 0 12px; border-bottom: 1px solid var(--rule); }
+.styles li:last-child { border-bottom-color: var(--ink); }
+.styles h3 { font-family: var(--cond); font-size: 19px; font-weight: 600; margin: 0; }
+.styles p { font-size: 13.5px; color: var(--graphite); margin: 1px 0 8px; }
+.styles .btn { padding: 5px 14px; font-size: 14px; }
+
+/* Worksheet: the working, on the same paper as the plan */
+.worksheet { position: absolute; inset: 14px; background: var(--sheet); border: 1.5px solid var(--ink); overflow: auto; z-index: 5; }
+.ws-page { max-width: 880px; padding: 26px 34px 40px; }
+.ws-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; border-bottom: 2px solid var(--ink); padding-bottom: 12px; }
+.ws-head .kind { font-size: 13.5px; color: var(--graphite); }
+.ws-head h1 { font-family: var(--cond); font-size: 34px; font-weight: 600; line-height: 1.08; }
+.ws-lede { color: var(--graphite); margin-top: 4px; max-width: 58ch; }
+.ws-head .btn { flex: none; }
+.ws-flag { border-left: 3px solid var(--flag); padding-left: 10px; margin-top: 12px; font-size: 14px; max-width: 74ch; }
+.worksheet h2 { font-family: var(--cond); font-size: 23px; font-weight: 600; margin: 28px 0 6px; display: flex; align-items: center; gap: 10px; }
+.worksheet h2 .n { width: 26px; height: 26px; border: 1.5px solid var(--ink); border-radius: 50%; display: inline-grid; place-items: center; font-size: 16px; flex: none; }
+.ws-note { color: var(--graphite); font-size: 14px; max-width: 74ch; margin: 4px 0 8px; }
+.ws-actions { margin-top: 12px; }
+.ws-foot { margin-top: 30px; padding-top: 10px; border-top: 1px solid var(--ink); font-size: 13.5px; color: var(--graphite); }
+
+/* Ruled tables shared by the worksheet and the printed reports */
+table.ws { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ws th, .ws td { text-align: left; vertical-align: top; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--rule-soft); font-weight: 400; }
+.ws thead th { font-size: 12.5px; color: var(--graphite); font-weight: 500; border-bottom: 1px solid var(--ink); vertical-align: bottom; }
+.ws tbody th { font-weight: 500; width: 30%; }
+.ws .r { text-align: right; padding-right: 0; padding-left: 10px; white-space: nowrap; }
+.ws td.r { white-space: normal; }
+.ws tfoot th, .ws tfoot td { border-top: 1px solid var(--ink); border-bottom: 0; font-weight: 600; }
+.ws tfoot tr + tr th, .ws tfoot tr + tr td { border-top: 0; }
+.ws tr.none th, .ws tr.none td { color: #8b959d; }
+.ws .sw { display: inline-block; width: 18px; height: 11px; border: 1px solid rgba(23, 33, 43, 0.25); margin-right: 8px; vertical-align: -1px; }
+.ws.steps tbody th { width: 34%; }
+.ws.steps .n { display: inline-block; min-width: 1.6em; color: var(--graphite); font-weight: 400; }
+.ws.steps td.r { white-space: nowrap; }
+.ws.moves tbody th { width: auto; font-weight: 400; color: var(--graphite); }
+.ws.moves tr.site th { color: var(--ink); }
+.ws.moves tr.rest th, .ws.moves tr.rest td { font-style: normal; color: var(--graphite); }
+.scroll { overflow-x: auto; }
+.ws.matrix { width: auto; min-width: 100%; font-size: 12.5px; }
+.ws.matrix th, .ws.matrix td { padding: 3px 6px; border: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+.ws.matrix thead th { text-align: right; border-bottom: 1px solid var(--ink); }
+.ws.matrix tbody th, .ws.matrix tfoot th { width: auto; text-align: center; font-weight: 600; color: var(--graphite); }
+.ws.matrix td span { display: block; min-height: 1.25em; line-height: 1.25; }
+.ws.matrix .c { color: #0b4079; }
+.ws.matrix .f { color: #8a4208; }
+.ws.matrix td.off { background: repeating-linear-gradient(135deg, transparent 0 5px, rgba(23, 33, 43, 0.05) 5px 6px); }
+.ws.matrix .tot { background: #f1f4f0; font-weight: 600; }
+.ws.matrix tfoot th, .ws.matrix tfoot td { border-top: 1px solid var(--ink); }
+
 /* Narrow screens: the sheet first, the panel under it */
 @media (max-width: 860px) {
   html, body, #app { height: auto; }
@@ -210,6 +272,9 @@ h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
   .panel { border-right: 0; border-top: 1px solid var(--rule); overflow: visible; }
   .sheet { padding: 10px; }
   .empty { inset: 10px; padding: 24px; }
+  .worksheet { inset: 10px; }
+  .ws-page { padding: 16px 14px 28px; }
+  .ws-head { flex-direction: column-reverse; gap: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -231,6 +296,15 @@ h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
 .report .plain th { text-align: left; vertical-align: top; font-weight: 600; width: 26%; padding: 3pt 8pt 3pt 0; border-bottom: 1px solid #ccc; }
 .report .plain td { padding: 3pt 0; border-bottom: 1px solid #ccc; }
 .report-section { break-inside: avoid; }
+.report table.ws { font-size: 9.5pt; }
+.report .ws th, .report .ws td { border-bottom-color: #ccc; padding: 2.5pt 6pt 2.5pt 0; }
+.report .ws thead th { font-size: 8.5pt; border-bottom-color: #000; color: #333; }
+.report .ws tfoot th, .report .ws tfoot td { border-top-color: #000; }
+.report .ws.matrix { font-size: 7pt; }
+.report .ws.matrix th, .report .ws.matrix td { padding: 1.5pt 3pt; border-color: #bbb; }
+.report .ws tr { break-inside: avoid; }
+.report .scroll { overflow: visible; }
+.report .report-block h2 { break-after: avoid; }
 .report footer { margin-top: 12pt; padding-top: 6pt; border-top: 1px solid #000; font-size: 9pt; }
 body.report-preview { background: #8a9198; }
 body.report-preview .screen { display: none; }

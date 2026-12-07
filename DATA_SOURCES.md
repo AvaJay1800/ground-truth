@@ -93,6 +93,22 @@ What this example cannot tell you:
 
 Swell factors and truck figures in the estimator are the same cited values as the Oso cleanup (Caterpillar density tables, Cat 745 specifications, Ox Bodies Stampede range); shrink factors, load and dump times remain labeled assumptions. Unit prices are never assumed.
 
+## Estimator takeoff grid and haul plan
+
+Nothing here is a new data source. Both are calculated in the browser from the same cell-by-cell difference as the totals, by `app/src/estimator/takeoff.ts` and `app/src/estimator/movement.ts`.
+
+| Item | How it is worked out | Assumption or limit |
+|---|---|---|
+| Takeoff squares | The compared area is cut into squares, rows lettered north to south and columns numbered west to east. Each counted cell belongs to exactly one square. | Tested: the squares sum to the map totals. Square size is a choice (25 to 1,000 ft or 10 to 500 m; the default aims for about ten squares along the long side). A different size gives a different plan, not different totals. |
+| Cut and fill by depth | The same cells, grouped by the depth bands the map is colored by. | Tested: the bands sum to the totals. |
+| Fill each square can make | Compacted fill = bank cut × shrink, with the shrink factor of the material selected in the panel. | Shrink factors are the labeled assumptions listed under the Oso cleanup above. One material for the whole site. |
+| Moves within a square | A square with both cut and fill uses its own cut first. | No distance is given for these; they are shorter than one square. |
+| Moves between squares | What is left is paired by solving a transportation problem: the plan with the least total of volume × distance. Solved exactly (successive shortest paths), not by a nearest-neighbor rule. | Tested against a brute-force search on small cases. Distance is a straight line from the centroid of the cut in one square to the centroid of the fill in the other. **Real haul roads are longer.** Grades, obstacles, phasing and equipment are not modeled. |
+| Earth leaving or arriving | Whatever the site cannot use or supply itself. The total equals the balance in the panel. | Tested against the balance calculation. Which squares export is the solver's choice and is one of many plans with the same on-site haul. |
+| Site gate | A point the user places. Off-site moves are measured to it. | The gate only breaks ties. It carries a small weight (0.001 of a real distance) so it never pulls cut across the site that a nearer fill could use. No gate, no off-site distance: none is assumed. |
+
+For Little Dry Creek the plan reads: 70 squares of 200 ft, 87,132 yd³ reused on site (26,041 within squares, 61,091 between), average haul 205 ft, longest move 421 ft, 244,258 yd³ bank to haul away. These describe the two lidar surveys, not how the contractor moved the earth. No record of the real haul was used.
+
 ## Where the files come from
 
 - Washington Lidar Portal, Washington State Department of Natural Resources: https://lidarportal.dnr.wa.gov. The portal's own page script calls three endpoints (`/project`, `/query`, `/download`); `pipeline/fetch_data.py` uses the same ones with a study-area polygon so only the tiles around the slide are pulled.

@@ -61,7 +61,9 @@ function onContour(z: Float32Array, w: number, h: number, c: number, r: number, 
 }
 
 /** RGBA pixels for the chosen layer. Existing ground outside the graded area is drawn as quiet gray relief for context. */
-export function renderLayer(c: Comparison, cl: Classing, layer: Layer): Uint8ClampedArray {
+export function renderLayer(c: Comparison, cl: Classing, sheet: Layer): Uint8ClampedArray {
+  // The takeoff grid and the haul plan are drawn over the cut and fill map.
+  const layer = sheet === 'takeoff' || sheet === 'haul' ? 'cutfill' : sheet;
   const { width: w, height: h, cell } = c.grid;
   const px = new Uint8ClampedArray(w * h * 4);
   const cut = CUT.map(rgb), fill = FILL.map(rgb), grade = rgb(GRADE);

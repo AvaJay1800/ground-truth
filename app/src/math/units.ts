@@ -26,6 +26,11 @@ export function formatLength(m: number, system: UnitSystem, digits?: number): Fo
   return { value: fixed(m, digits ?? (Math.abs(m) < 10 ? 2 : 1)), unit: 'm' };
 }
 
+/** A length as a bare number in display units: at most `digits` decimals, trailing zeros dropped, thousands grouped. */
+export function lengthNumber(m: number, system: UnitSystem, digits = 0): string {
+  return (system === 'us' ? mToFt(m) : m).toLocaleString('en-US', { maximumFractionDigits: digits });
+}
+
 /** Volume for display: cubic yards or cubic meters, grouped thousands. */
 export function formatVolume(m3: number, system: UnitSystem): Formatted {
   const v = system === 'us' ? m3ToYd3(m3) : m3;

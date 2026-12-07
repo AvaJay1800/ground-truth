@@ -2,6 +2,46 @@
 
 Dated notes on what was built, what went wrong, what I learned, and one clip-worthy moment per phase.
 
+## 2026-12-06 — Where the dirt goes: takeoff grid, haul plan, worksheet, three reports
+
+A cut and fill total tells you how much. It does not tell you where it goes. David asked for a map of earth moving across the site, the whole working on screen, and three ways to hand the estimate over, the way a contractor would want to read it.
+
+**Built**
+
+- `takeoff.ts`: the compared area cut into lettered and numbered squares, with cut, fill and the centroid of each inside every square. Squares sum to the map totals.
+- `movement.ts`: the haul plan. Each square uses its own cut first. What is left is a transportation problem, cut squares to fill squares, solved exactly for the least total volume times distance. One off-site node takes the surplus or supplies the shortfall.
+- Two new layers on the sheet, "Takeoff grid" and "Haul plan." The haul arrows are thicker for more volume and carry dashes that travel in the direction of the haul (off when the system asks for reduced motion).
+- A site gate you place by clicking. Earth leaving or arriving is drawn to it and measured to it.
+- A "Worksheet" view: six numbered steps from the two files to the trucks, including the balance as line-by-line arithmetic, the square-by-square table and the move list.
+- "Take it with you": bid summary, takeoff worksheet and haul plan, each as a PDF, a PNG sheet and a CSV. The squares CSV carries the center of each square in the file's own coordinates.
+- Download links for the example files on the first screen, so anyone can load them the way they would load their own.
+- 17 new tests (78 in the app).
+
+**Problems hit**
+
+- "Longest move NaN ft." I was turning a formatted string back into a number, and `Number("1,240")` is not a number. It worked on every test site under 1,000 ft. Fixed with a function that returns the number before it is formatted, and a test above 1,000.
+- The first gate made the plan worse. With a gate in the southeast corner, the solver sent cut from the far end of the site to fill near the gate, because that shortened the export trips, and the average on-site haul went from 205 to 382 ft. A contractor balances the site first and exports what is left. The gate now only breaks ties, and a test holds the on-site haul fixed whether or not a gate is placed.
+- My first solver draft had no proper end node and would have picked the wrong fill square on some inputs. I caught it reading the code, before it ran. The test that guards it now is a brute-force search of every pairing on small random sites.
+- On a site that mostly exports, the lines to the gate buried the on-site moves. They are now thin, dashed and drawn underneath.
+- The exported takeoff sheet came out with empty squares: the lettering threshold was tuned for the screen and just missed at export scale.
+
+**Learned**
+
+- Nearest-pair matching is not the least-haul plan. One of the tests is a small trap where taking the closest pair first costs more overall. The exact method costs nothing noticeable at 70 squares.
+- A number that leaves the app in a CSV needs its units in the header, including the coordinates. "Easting" alone does not say feet or meters.
+- Three readers want three documents. The estimator wants the range and the cost, the checker wants every square, the superintendent wants a map with arrows and a short list. Same numbers, different first page.
+
+**Clip-worthy moment**
+
+Open the practice site and click "Haul plan." The west half of the pad is blue, the east half is orange, and a field of arrows runs west to east with dashes sliding along them. Then open Little Dry Creek: short arrows where the creek's own cut built the embankments beside it, and a line of boxes down the corridor marking 244,258 cubic yards with nowhere on site to go.
+
+**Assumed**
+
+- Haul distance is a straight line between the centroid of the cut in one square and the centroid of the fill in another. Real haul roads are longer.
+- One material, so one shrink factor, across the whole site.
+- The plan is the cheapest pairing for the finished job. It knows nothing about phasing, grades or what is dug first.
+- For Little Dry Creek the plan describes the two surveys. It is not a record of how the earth was moved.
+
 ## 2026-12-06 — A real job for the estimator: Little Dry Creek, Westminster
 
 The practice site has a pad I made up. David asked for something real and local. Little Dry Creek beside Westminster Station was regraded between two public lidar flights, so the before and after are both on the USGS shelf.

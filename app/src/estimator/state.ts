@@ -1,10 +1,16 @@
 import { computed, signal } from '@preact/signals';
+import { SOILS } from '../content/haulDefaults';
 import type { UnitSystem } from '../math/units';
 import type { Comparison } from './compare';
 import type { LoadedSurface } from './load';
+import { planMoves, type MovePlan } from './movement';
+import { autoSquare, comparedExtent, squareChoices, takeoff, type Takeoff } from './takeoff';
 
 export type Slot = 'existing' | 'design';
-export type Layer = 'cutfill' | 'existing' | 'design';
+/** The sheets of the plan set. Takeoff and haul are drawn over the cut and fill map. */
+export type Layer = 'cutfill' | 'takeoff' | 'haul' | 'existing' | 'design';
+/** What kind of handover a report or exported sheet is. */
+export type ReportStyle = 'bid' | 'takeoff' | 'haul';
 
 export const surfaces = { existing: signal<LoadedSurface | null>(null), design: signal<LoadedSurface | null>(null) };
 export const loading = { existing: signal(false), design: signal(false) };
@@ -68,7 +74,40 @@ export const priceFill = signal<number | null>(null);
 export const priceExport = signal<number | null>(null);
 export const priceImport = signal<number | null>(null);
 
+/** The plan sheet, or the full worksheet behind the numbers. */
+export const view = signal<'plan' | 'worksheet'>('plan');
+
+// Takeoff squares and the earth-movement plan, both derived from the comparison.
+/** Side of a takeoff square in meters; null picks a round size automatically. */
+export const squareChoice = signal<number | null>(null);
+/** Where trucks enter and leave, in grid cells. Placed by the user; null until then. */
+export const gate = signal<{ c: number; r: number } | null>(null);
+export const gateMode = signal(false);
+
+/** Square sizes on offer for this site, in meters, and the one in use. */
+export const squareSizes = computed<{ choices: number[]; auto: number } | null>(() => {
+  const c = comparison.value;
+  if (!c) return null;
+  const ext = comparedExtent(c.diff, c.grid.width, c.grid.height);
+  if (!ext) return null;
+  const w = (ext.c1 - ext.c0) * c.grid.cell, h = (ext.r1 - ext.r0) * c.grid.cell;
+  return { choices: squareChoices(w, h, c.grid.cell, units.value), auto: autoSquare(w, h, c.grid.cell, units.value) };
+});
+export const takeoffData = computed<Takeoff | null>(() => {
+  const c = comparison.value, sizes = squareSizes.value;
+  if (!c || !sizes) return null;
+  const chosen = squareChoice.value;
+  const size = chosen !== null && sizes.choices.some((s) => Math.abs(s - chosen) < 1e-6) ? chosen : sizes.auto;
+  return takeoff(c.diff, c.grid.width, c.grid.height, c.grid.cell, tolerance_m.value, size);
+});
+export const movePlan = computed<MovePlan | null>(() => {
+  const c = comparison.value, t = takeoffData.value;
+  if (!c || !t) return null;
+  const soil = SOILS.find((x) => x.id === soilId.value) ?? SOILS[0];
+  return planMoves(t, c.grid.cell, soil.shrink, gate.value);
+});
+
 export const ready = computed(() => !!surfaces.existing.value && !!surfaces.design.value);
 
 /** Set by the plan sheet so the report and the PNG export can ask for the current drawing. */
-export const sheetImage: { current: null | ((width: number) => HTMLCanvasElement | null) } = { current: null };
+export const sheetImage: { current: null | ((width: number, style?: ReportStyle) => HTMLCanvasElement | null) } = { current: null };

@@ -1,15 +1,15 @@
 // Everything the interface can ask for: load a file, change a setting, recalculate, export.
 import { effect } from '@preact/signals';
-import { formatArea, formatLength, formatVolume, m3ToYd3 } from '../math/units';
+import { formatArea, formatLength, formatVolume, m3ToYd3, mToFt } from '../math/units';
 import { compare, NoOverlapError } from './compare';
 import { haulCost } from './haulCost';
 import { flatSurface, loadSurface, loadSurfaceText, type LoadedSurface } from './load';
 import type { ColumnOrder } from './parse/points';
-import { UNIT_M, type LinearUnit } from './surface';
+import { UNIT_M, UNIT_WORD, type LinearUnit } from './surface';
 import {
   accuracy_m, calculating, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks,
   priceCut, priceExport, priceFill, priceImport, projectName, section, sectionMode, sectionStart, sheetImage, soilId,
-  sample, strip_m, subgrade_m, surfaces, tolerance_m, truckId, units, type Slot,
+  gate, gateMode, movePlan, sample, strip_m, subgrade_m, surfaces, takeoffData, tolerance_m, truckId, units, type ReportStyle, type Slot,
 } from './state';
 
 function adopt(slot: Slot, s: LoadedSurface) {
@@ -18,6 +18,7 @@ function adopt(slot: Slot, s: LoadedSurface) {
   if (!other) units.value = s.hUnit === 'm' ? 'metric' : 'us';
   surfaces[slot].value = s;
   section.value = null; sectionMode.value = 'off'; sectionStart.value = null;
+  gate.value = null; gateMode.value = false;
 }
 
 export async function loadBuffer(slot: Slot, name: string, buffer: ArrayBuffer): Promise<void> {
@@ -206,10 +207,80 @@ export function exportCsv(): void {
   download(`${slug()}.csv`, new Blob([['Quantity,Value,Unit or note', ...rows.map((x) => x.map(esc).join(','))].join('\r\n')], { type: 'text/csv' }));
 }
 
-export function exportPng(): void {
-  const canvas = sheetImage.current?.(2400);
+const SHEET_NAME: Record<ReportStyle, string> = { bid: 'cut-fill', takeoff: 'takeoff-grid', haul: 'haul-plan' };
+
+export function exportPng(style: ReportStyle = 'bid'): void {
+  const canvas = sheetImage.current?.(2400, style);
   if (!canvas) return;
-  canvas.toBlob((b) => b && download(`${slug()}-cut-fill.png`, b), 'image/png');
+  canvas.toBlob((b) => b && download(`${slug()}-${SHEET_NAME[style]}.png`, b), 'image/png');
+}
+
+const csvCell = (v: string | number): string => {
+  const text = typeof v === 'number' ? (Number.isFinite(v) ? String(Number(v.toFixed(2))) : '') : v;
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+};
+const toCsv = (rows: Array<Array<string | number>>): Blob => new Blob([rows.map((r) => r.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv' });
+
+/** Numbers for data files: display units, no thousands separators. */
+function dataUnits() {
+  const us = units.value === 'us';
+  return {
+    vol: (m3: number) => (us ? m3ToYd3(m3) : m3), volUnit: us ? 'yd3' : 'm3',
+    len: (m: number) => (us ? mToFt(m) : m), lenUnit: us ? 'ft' : 'm',
+    area: (m2: number) => (us ? m2 * mToFt(1) * mToFt(1) : m2), areaUnit: us ? 'ft2' : 'm2',
+  };
+}
+
+/** Grid cells to the coordinates of the existing-ground file, in that file's own units. */
+function fileCoords() {
+  const c = comparison.value!, e = surfaces.existing.value!;
+  const k = UNIT_M[e.hUnit];
+  return { unit: `file ${UNIT_WORD[e.hUnit]}`, east: (col: number) => (c.grid.originX + col * c.grid.cell) / k, north: (row: number) => (c.grid.originY - row * c.grid.cell) / k };
+}
+
+/** Every takeoff square: where it is and what is in it. */
+export function exportSquaresCsv(): void {
+  const c = comparison.value, t = takeoffData.value;
+  if (!c || !t || !surfaces.existing.value) return;
+  const d = dataUnits(), xy = fileCoords();
+  const rows: Array<Array<string | number>> = [[
+    'Square', 'Row', 'Column', `Center easting (${xy.unit})`, `Center northing (${xy.unit})`, `Compared area (${d.areaUnit})`,
+    `Cut bank (${d.volUnit})`, `Fill (${d.volUnit})`, `Net fill minus cut (${d.volUnit})`, `Cut area (${d.areaUnit})`, `Fill area (${d.areaUnit})`,
+  ]];
+  const cellArea = c.grid.cell * c.grid.cell;
+  for (const q of t.squares) {
+    if (!q.cells) continue;
+    rows.push([
+      q.label, q.label.replace(/\d+$/, ''), q.col + 1, xy.east((q.c0 + q.c1) / 2), xy.north((q.r0 + q.r1) / 2), d.area(q.cells * cellArea),
+      d.vol(q.cut_m3), d.vol(q.fill_m3), d.vol(q.fill_m3 - q.cut_m3), d.area(q.cutArea_m2), d.area(q.fillArea_m2),
+    ]);
+  }
+  rows.push(['Total', '', '', '', '', d.area(c.result.area_m2), d.vol(t.cut_m3), d.vol(t.fill_m3), d.vol(t.fill_m3 - t.cut_m3), d.area(c.result.cut_area_m2), d.area(c.result.fill_area_m2)]);
+  download(`${slug()}-takeoff-squares.csv`, toCsv(rows));
+}
+
+/** Every move in the haul plan: from where, to where, how much and how far. */
+export function exportMovesCsv(): void {
+  const c = comparison.value, t = takeoffData.value, plan = movePlan.value, h = currentHaul();
+  if (!c || !t || !plan || !h || !surfaces.existing.value) return;
+  const d = dataUnits(), xy = fileCoords(), g = gate.value;
+  const off = g ? 'Gate' : 'Off site';
+  const KIND = { site: 'Between squares', within: 'Within one square', out: 'Haul away', in: 'Bring in' };
+  const rows: Array<Array<string | number>> = [[
+    'Move', 'From', 'To', `Bank volume (${d.volUnit})`, `Loose volume in trucks (${d.volUnit})`, `Straight-line distance (${d.lenUnit})`,
+    `From easting (${xy.unit})`, `From northing (${xy.unit})`, `To easting (${xy.unit})`, `To northing (${xy.unit})`,
+  ]];
+  for (const m of plan.moves) {
+    const a = m.from >= 0 ? t.squares[m.from] : null, b = m.to >= 0 ? t.squares[m.to] : null;
+    const from = a ? [xy.east(a.cutC), xy.north(a.cutR)] : g ? [xy.east(g.c), xy.north(g.r)] : ['', ''];
+    const to = b ? [xy.east(b.fillC), xy.north(b.fillR)] : g ? [xy.east(g.c), xy.north(g.r)] : ['', ''];
+    rows.push([KIND[m.kind], a ? a.label : off, b ? b.label : off, d.vol(m.bank_m3), d.vol(m.bank_m3 * h.soil.swell), Number.isFinite(m.dist_m) ? d.len(m.dist_m) : '', ...from, ...to]);
+  }
+  download(`${slug()}-haul-moves.csv`, toCsv(rows));
+}
+
+export function exportStyleCsv(style: ReportStyle): void {
+  if (style === 'takeoff') exportSquaresCsv(); else if (style === 'haul') exportMovesCsv(); else exportCsv();
 }
 
 /** Per-volume price entered in the display unit (per cubic yard or per cubic meter), stored per cubic meter. */
