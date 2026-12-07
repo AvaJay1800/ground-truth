@@ -10,7 +10,7 @@ import { autoSquare, comparedExtent, squareChoices, takeoff, type Takeoff } from
 
 export type Slot = 'existing' | 'design';
 /** The sheets of the plan set. Takeoff and haul are drawn over the cut and fill map. */
-export type Layer = 'cutfill' | 'takeoff' | 'haul' | 'existing' | 'design';
+export type Layer = 'cutfill' | 'takeoff' | 'haul' | 'existing' | 'design' | 'swipe';
 /** What kind of handover a report or exported sheet is. */
 export type ReportStyle = 'bid' | 'takeoff' | 'haul';
 
@@ -77,6 +77,8 @@ export const compareError = signal<string | null>(null);
 export const calculating = signal(false);
 
 export const layer = signal<Layer>('cutfill');
+/** Where the before-and-after line sits across the sheet, 0 at the left edge to 1 at the right. Existing ground is left of it. */
+export const swipe = signal(0.5);
 export const hover = signal<{ c: number; r: number } | null>(null);
 /** Section line in grid cells (fractional), A to B. */
 export const section = signal<{ c0: number; r0: number; c1: number; r1: number } | null>(null);
@@ -100,8 +102,8 @@ export const priceOverhaul = signal<number | null>(null);
 /** The plan sheet, or the full worksheet behind the numbers. */
 export const view = signal<'plan' | 'worksheet'>('plan');
 /** The steps of an estimate in the order the work is done, plus the section check. One is open in the right-hand panel. */
-export type ToolId = 'surfaces' | 'topsoil' | 'soil' | 'balance' | 'haul' | 'trucks' | 'price' | 'section';
-export const TOOL_ORDER: ToolId[] = ['surfaces', 'topsoil', 'soil', 'balance', 'haul', 'trucks', 'price'];
+export type ToolId = 'surfaces' | 'topsoil' | 'soil' | 'balance' | 'haul' | 'trucks' | 'price' | 'compare' | 'section';
+export const TOOL_ORDER: ToolId[] = ['surfaces', 'topsoil', 'soil', 'balance', 'haul', 'trucks', 'price', 'compare'];
 export const tool = signal<ToolId>('surfaces');
 
 // Takeoff squares and the earth-movement plan, both derived from the comparison.

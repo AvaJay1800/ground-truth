@@ -60,10 +60,14 @@ function onContour(z: Float32Array, w: number, h: number, c: number, r: number, 
   return r < h - 1 && z[i + w] === z[i + w] && Math.floor(z[i + w] / interval) !== a;
 }
 
+/** The two halves of the before-and-after view: the same drawing style on both, so only the ground changes across the line. */
+export type RenderKind = Layer | 'before' | 'after';
+
 /** RGBA pixels for the chosen layer. Existing ground outside the graded area is drawn as quiet gray relief for context. */
-export function renderLayer(c: Comparison, cl: Classing, sheet: Layer): Uint8ClampedArray {
+export function renderLayer(c: Comparison, cl: Classing, sheet: RenderKind): Uint8ClampedArray {
+  const pair = sheet === 'before' || sheet === 'after' || sheet === 'swipe';
   // The takeoff grid and the haul plan are drawn over the cut and fill map.
-  const layer = sheet === 'takeoff' || sheet === 'haul' ? 'cutfill' : sheet;
+  const layer = sheet === 'takeoff' || sheet === 'haul' ? 'cutfill' : sheet === 'after' ? 'design' : pair ? 'existing' : sheet;
   const { width: w, height: h, cell } = c.grid;
   const px = new Uint8ClampedArray(w * h * 4);
   const cut = CUT.map(rgb), fill = FILL.map(rgb), grade = rgb(GRADE);
@@ -93,10 +97,10 @@ export function renderLayer(c: Comparison, cl: Classing, sheet: Layer): Uint8Cla
         // Relief only: cool gray for existing, a warmer paper tone for the design surface.
         const v = Math.min(252, Math.max(150, 226 + (s - 0.7071) * 190));
         if (layer === 'design' && graded) { R = v; G = v - 4; B = v - 14; } else { R = v - 6; G = v - 2; B = v; }
-        if (!graded && layer !== 'existing') { R = R * 0.55 + 252 * 0.45; G = G * 0.55 + 253 * 0.45; B = B * 0.55 + 251 * 0.45; }
+        if (!graded && layer !== 'existing' && !pair) { R = R * 0.55 + 252 * 0.45; G = G * 0.55 + 253 * 0.45; B = B * 0.55 + 251 * 0.45; }
       }
       if (onContour(surf, w, h, col, r, cl.contour_m)) {
-        const ink = graded && layer !== 'existing' ? 0.42 : 0.2;
+        const ink = pair ? 0.34 : graded && layer !== 'existing' ? 0.42 : 0.2;
         R = R * (1 - ink) + 23 * ink; G = G * (1 - ink) + 33 * ink; B = B * (1 - ink) + 43 * ink;
       }
       px[o] = R; px[o + 1] = G; px[o + 2] = B; px[o + 3] = 255;

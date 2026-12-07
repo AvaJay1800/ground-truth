@@ -15,8 +15,11 @@ Three features in one afternoon made the left panel a long scroll. David asked w
 - Opening Haul puts the haul plan on the sheet. Leaving it for an earlier step goes back to cut and fill.
 - On a phone the order is sheet, totals, steps as a row of tabs, then the open step.
 
+- Step 8, Before and after, added the same day at David's request: a line you slide across the sheet with existing ground on its left and the design on its right. It can be dragged on the map, moved with a slider, or sent across on its own with "Sweep across". 4 new tests (108 in the app).
+
 **Problems hit**
 
+- The first before-and-after would have used the app's two existing relief drawings. They are styled differently on purpose (cool gray, and a warmer washed-out sheet for the design), so sliding the line would have changed the tone of ground that never moved. Both sides now use one style, and a test checks that pixels outside the graded area are identical on both.
 - The draft from the card sort had six tools. Two things broke it when I sized the panels. "Trucks and price" was about 1,000 px tall, so it became two steps. And the material's shrink factor was sitting in step six while Balance, in step four, depends on it. Material moved to a step of its own with the other things that come from the geotechnical report: over-excavation and depth to rock.
 - With every option on, five of the eight steps overflowed a 1366 × 768 screen by 35 to 200 px. The help text under each field was most of it. On short screens the help for a field now shows while you are in that field, and the long notes fold behind a one-line summary. Tall screens still show all of it.
 - Jumping from Price back to Topsoil left the haul plan on the sheet, because the rule only looked at the step being left. It now looks at what is on the sheet.
@@ -35,6 +38,7 @@ Type 2 ft of over-excavation in step three and never look away from the bottom o
 
 - "One screen" was checked at 1440 × 900, 1366 × 768 and 1280 × 720 on the practice site with every option on. A file whose units had to be guessed adds a warning to Surfaces, and that case can still scroll on the smallest of the three.
 - Phones scroll. The request was for the web version.
+- Before and after shows shape, not amount. The cut and fill colors are on the other layers; this one is two shaded surfaces and nothing else.
 
 ## 2026-12-06 — Topsoil respread, over-excavation and rock, haul by distance
 

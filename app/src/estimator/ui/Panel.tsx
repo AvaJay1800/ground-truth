@@ -4,7 +4,7 @@ import { useRef, useState } from 'preact/hooks';
 import { SOILS, TRUCKS } from '../../content/haulDefaults';
 import { formatLength, formatVolume, mToFt, lengthNumber } from '../../math/units';
 import {
-  balanceSite, currentHaul, loadFile, overhaulPriceFromStored, overhaulPriceToStored, pickTool, priceFromPerM3, priceToPerM3, removeSurface, reread,
+  balanceSite, currentHaul, loadFile, stopSweep, sweepSwipe, overhaulPriceFromStored, overhaulPriceToStored, pickTool, priceFromPerM3, priceToPerM3, removeSurface, reread,
   setLevelPad, setRaise, setSurfaceUnits,
 } from '../actions';
 import { CELL_CHOICES_FT, CELL_CHOICES_M } from '../compare';
@@ -16,7 +16,7 @@ import {
   accuracy_m, asDrawn, calculating, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks, priceCut,
   priceExport, priceFill, priceImport, priceOverhaul, priceRock, freeHaul_m, haulByDistance, overex_m, overex_m3, overexArea_m2, overhaulData,
   respread_m, respreadArea_m2, respreadLowers, rockDepth_m, rock_m3, section, sectionMode, sectionStart, soilId, strip_m, subgrade_m, surfaces,
-  designAdjective, designWord, gate, gateMode, movePlan, sample, sampleWords, raiseSolved, squareChoice, squareSizes, takeoffData, tolerance_m, tool, truckId, units,
+  designAdjective, designWord, gate, gateMode, movePlan, sample, sampleWords, raiseSolved, squareChoice, squareSizes, swipe, takeoffData, tolerance_m, tool, truckId, units,
   TOOL_ORDER, type Slot, type ToolId,
 } from '../state';
 import type { Balance } from '../../math/haul';
@@ -37,6 +37,7 @@ export const TOOLS: Record<ToolId, { title: string; purpose: string }> = {
   haul: { title: 'Haul', purpose: 'Which cut feeds which fill, and how far it goes.' },
   trucks: { title: 'Trucks', purpose: 'What leaves or arrives by road, in loads and days.' },
   price: { title: 'Price', purpose: 'Your unit prices against these quantities.' },
+  compare: { title: 'Before and after', purpose: 'Slide between the ground as it is and the ground as it will be.' },
   section: { title: 'Section', purpose: 'Existing ground against the design along a line you draw.' },
 };
 
@@ -469,6 +470,34 @@ function PricePanel() {
   );
 }
 
+function ComparePanel() {
+  const e = surfaces.existing.value, d = surfaces.design.value;
+  const set = (x: number) => { stopSweep(); swipe.value = x; };
+  return (
+    <>
+      <label class="field">Move the line across the sheet
+        <input type="range" min="0" max="100" step="1" value={Math.round(swipe.value * 100)} onInput={(ev) => set(Number((ev.target as HTMLInputElement).value) / 100)} />
+        <span class="ends"><span>Before, left of the line</span><span>After, right of it</span></span>
+      </label>
+      <div class="row">
+        <button type="button" class="btn primary" onClick={sweepSwipe}>Sweep across</button>
+        <button type="button" class="btn" onClick={() => set(1)}>All before</button>
+        <button type="button" class="btn" onClick={() => set(0)}>All after</button>
+      </div>
+      <table class="facts">
+        <tbody>
+          <tr><th>Before</th><td>{e?.fileName ?? 'existing ground'}</td></tr>
+          <tr><th>After</th><td>{d?.fileName ?? `${designAdjective.value} surface`}</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">You can also drag the line on the sheet. Point anywhere to read both elevations and the cut or fill at that spot.</p>
+      <More label="What you are looking at">
+        <p class="hint">Both sides are drawn the same way, shaded from the northwest with contours, so the only thing that changes across the line is the shape of the ground. Outside the graded area the two sides are the same surface.{sample.value === 'westminster' ? ' Here the after side is the 2020 survey, as built.' : ''}</p>
+      </More>
+    </>
+  );
+}
+
 function SectionPanel() {
   const placing = sectionMode.value !== 'off';
   return (
@@ -486,7 +515,7 @@ function SectionPanel() {
 }
 
 const PANELS: Record<ToolId, () => JSX.Element | null> = {
-  surfaces: SurfacesPanel, topsoil: TopsoilPanel, soil: SoilPanel, balance: BalancePanel, haul: HaulPanel, trucks: TrucksPanel, price: PricePanel, section: SectionPanel,
+  surfaces: SurfacesPanel, topsoil: TopsoilPanel, soil: SoilPanel, balance: BalancePanel, haul: HaulPanel, trucks: TrucksPanel, price: PricePanel, compare: ComparePanel, section: SectionPanel,
 };
 
 /** The step that is open, with a way to the one before and the one after. */

@@ -12,7 +12,7 @@ import { UNIT_M, UNIT_WORD, type LinearUnit } from './surface';
 import {
   accuracy_m, calculating, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks,
   priceCut, priceExport, priceFill, priceImport, projectName, section, sectionMode, sectionStart, sheetImage, soilId,
-  gate, gateMode, markSolved, movePlan, overex_m, overexArea_m2, overex_m3, overhaulData, priceOverhaul, priceRock, rockDepth_m, rock_m3, freeHaul_m, respread_m, respreadArea_m2, respreadLowers, raise_m, raiseSolvedFor, raiseWords, sample, strip_m, subgrade_m, surfaces, takeoffData, tolerance_m, truckId, units, layer, tool, view, type ReportStyle, type Slot, type ToolId,
+  gate, gateMode, markSolved, movePlan, overex_m, overexArea_m2, overex_m3, overhaulData, priceOverhaul, priceRock, rockDepth_m, rock_m3, freeHaul_m, respread_m, respreadArea_m2, respreadLowers, raise_m, raiseSolvedFor, raiseWords, sample, strip_m, subgrade_m, surfaces, takeoffData, tolerance_m, truckId, units, layer, swipe, tool, view, type ReportStyle, type Slot, type ToolId,
 } from './state';
 
 function adopt(slot: Slot, s: LoadedSurface) {
@@ -347,6 +347,29 @@ export function pickTool(id: ToolId): void {
   tool.value = id;
   if (id !== 'haul') gateMode.value = false;
   if (id !== 'section') { sectionMode.value = 'off'; sectionStart.value = null; }
+  if (id !== 'compare') stopSweep();
   if (id === 'haul') { layer.value = 'haul'; view.value = 'plan'; }
-  else if (layer.value === 'haul' && id !== 'trucks' && id !== 'price') layer.value = 'cutfill';
+  else if (id === 'compare') { layer.value = 'swipe'; view.value = 'plan'; }
+  else if (layer.value === 'swipe' || (layer.value === 'haul' && id !== 'trucks' && id !== 'price')) layer.value = 'cutfill';
+}
+
+let sweeping = 0;
+/** Stop the automatic pass of the before-and-after line, for instance when the user takes hold of it. */
+export function stopSweep(): void { if (sweeping) cancelAnimationFrame(sweeping); sweeping = 0; }
+
+/** Carry the before-and-after line across the sheet once: all existing ground, then all design, then back to the middle. */
+export function sweepSwipe(): void {
+  stopSweep();
+  if (typeof window === 'undefined') return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { swipe.value = swipe.value < 0.5 ? 1 : 0; return; }
+  const legs: Array<[number, number, number]> = [[swipe.value, 1, 700], [1, 0, 2600], [0, 0.5, 1100]];
+  let leg = 0, t0 = performance.now();
+  const step = (t: number) => {
+    const [from, to, ms] = legs[leg];
+    const k = Math.min(1, (t - t0) / ms), e = k * k * (3 - 2 * k);
+    swipe.value = from + (to - from) * e;
+    if (k >= 1) { leg++; t0 = t; }
+    sweeping = leg < legs.length ? requestAnimationFrame(step) : 0;
+  };
+  sweeping = requestAnimationFrame(step);
 }

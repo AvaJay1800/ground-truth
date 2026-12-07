@@ -27,6 +27,7 @@ function status(id: ToolId): string {
     case 'haul': return movePlan.value ? `average ${len(movePlan.value.avgHaul_m, 0)}` : '';
     case 'trucks': return h ? (h.loads ? `${h.loads.toLocaleString('en-US')} loads` : 'balanced') : '';
     case 'price': return h?.cost ? h.cost.total.toLocaleString('en-US', { maximumFractionDigits: 0 }) : 'no prices yet';
+    case 'compare': return 'slide to compare';
     case 'section': return section.value ? 'line drawn' : '';
   }
   return '';

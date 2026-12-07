@@ -2,14 +2,14 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { effect, signal } from '@preact/signals';
 import { formatArea, formatLength, formatVolume, type UnitSystem, lengthNumber } from '../../math/units';
-import { currentHaul } from '../actions';
+import { currentHaul, stopSweep } from '../actions';
 import type { Comparison } from '../compare';
 import { drawHaul, drawTakeoff, type Pen } from '../overlay';
-import { classing, renderLayer, stake, type Classing } from '../render';
+import { classing, renderLayer, stake, type Classing, type RenderKind } from '../render';
 import { UNIT_M } from '../surface';
 import {
   calculating, comparison, compareError, gate, gateMode, hover, layer, movePlan, projectName, section, sectionMode, sectionStart, sheetImage,
-  designAdjective, designWord, raiseWords, sampleWords, surfaces, takeoffData, tolerance_m, units, view as screenView, type Layer, type ReportStyle,
+  designAdjective, designWord, raiseWords, sampleWords, surfaces, swipe, takeoffData, tolerance_m, units, view as screenView, type Layer, type ReportStyle,
 } from '../state';
 
 const FLAG = '#d6156f';
@@ -19,7 +19,7 @@ const pxPerMeter = signal(0);
 const squareNumbers = signal(true);
 const STYLE_SHEET: Record<ReportStyle, Layer> = { bid: 'cutfill', takeoff: 'takeoff', haul: 'haul' };
 
-function bitmapFor(c: Comparison, cl: Classing, sheet: Layer = layer.value): HTMLCanvasElement {
+function bitmapFor(c: Comparison, cl: Classing, sheet: RenderKind = layer.value): HTMLCanvasElement {
   const cv = document.createElement('canvas');
   cv.width = c.grid.width; cv.height = c.grid.height;
   const px = renderLayer(c, cl, sheet);
@@ -35,6 +35,8 @@ export function Sheet() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef({ scale: 1, tx: 0, ty: 0, fitted: '' });
   const bitmap = useRef<HTMLCanvasElement | null>(null);
+  /** The design side of the before-and-after view. */
+  const after = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const cv = canvas.current!, box = wrap.current!;
@@ -55,6 +57,14 @@ export function Sheet() {
       ctx.imageSmoothingEnabled = v.scale < 3;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(bm, v.tx, v.ty, bm.width * v.scale, bm.height * v.scale);
+      const swiping = layer.value === 'swipe' && after.current;
+      if (swiping) {
+        // Existing ground is already down. The design goes over it, right of the line only.
+        const x = Math.round(swipe.value * w);
+        ctx.save(); ctx.beginPath(); ctx.rect(x, 0, w - x, h); ctx.clip();
+        ctx.drawImage(after.current!, v.tx, v.ty, bm.width * v.scale, bm.height * v.scale);
+        ctx.restore();
+      }
       pxPerMeter.value = v.scale / c.grid.cell;
       const t = takeoffData.value, plan = movePlan.value;
       const pen: Pen = { g: ctx, x: (col) => v.tx + col * v.scale, y: (row) => v.ty + row * v.scale, k: v.scale, s: 1, system: units.value };
@@ -85,6 +95,24 @@ export function Sheet() {
         if (hv) { const [x1, y1] = toScreen(hv.c + 0.5, hv.r + 0.5); ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]); }
         dot(x0, y0, 'A');
       }
+      if (swiping) {
+        // The line and its handle, in survey-flag pink like everything else the user moves.
+        const x = Math.round(swipe.value * w), y = h / 2;
+        ctx.lineWidth = 2; ctx.strokeStyle = FLAG;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+        ctx.fillStyle = FLAG;
+        for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + d * 10, y); ctx.lineTo(x + d * 4, y - 5); ctx.lineTo(x + d * 4, y + 5); ctx.closePath(); ctx.fill(); }
+        ctx.font = '600 13px Barlow, sans-serif'; ctx.textBaseline = 'middle';
+        const tag = (text: string, left: boolean) => {
+          const tw = ctx.measureText(text).width + 16, tx = left ? x - 22 - tw : x + 22;
+          if (tx < 4 || tx + tw > w - 4) return;
+          ctx.fillStyle = FLAG; ctx.fillRect(tx, y - 12, tw, 24);
+          ctx.fillStyle = '#fff'; ctx.fillText(text, tx + 8, y + 1);
+        };
+        tag('Before', true); tag('After', false);
+        ctx.textBaseline = 'alphabetic';
+      }
     };
     const request = () => { if (!raf) raf = requestAnimationFrame(draw); };
 
@@ -111,8 +139,10 @@ export function Sheet() {
     const stopBitmap = effect(() => {
       const c = comparison.value;
       layer.value; units.value; tolerance_m.value;
-      if (!c) { bitmap.current = null; request(); return; }
-      bitmap.current = bitmapFor(c, classing(c, units.value, tolerance_m.value));
+      if (!c) { bitmap.current = null; after.current = null; request(); return; }
+      const cl = classing(c, units.value, tolerance_m.value);
+      bitmap.current = bitmapFor(c, cl, layer.value === 'swipe' ? 'before' : layer.value);
+      after.current = layer.value === 'swipe' ? bitmapFor(c, cl, 'after') : null;
       if (view.current.fitted !== `${c.grid.width}x${c.grid.height}x${c.grid.cell}`) {
         fit(c);
         // The legend and title block render after this runs; fit again once they have a size.
@@ -121,7 +151,7 @@ export function Sheet() {
       }
       request();
     });
-    const stopOverlay = effect(() => { section.value; sectionStart.value; hover.value; layer.value; takeoffData.value; movePlan.value; gate.value; screenView.value; request(); });
+    const stopOverlay = effect(() => { section.value; sectionStart.value; hover.value; layer.value; takeoffData.value; movePlan.value; gate.value; screenView.value; swipe.value; request(); });
 
     const ro = new ResizeObserver(() => { const c = comparison.value; if (c) fit(c); request(); });
     ro.observe(box);
@@ -131,10 +161,21 @@ export function Sheet() {
       return { col: (e.clientX - r.left - v.tx) / v.scale, row: (e.clientY - r.top - v.ty) / v.scale, x: e.clientX - r.left, y: e.clientY - r.top };
     };
     let drag: { x: number; y: number; tx: number; ty: number; moved: boolean } | null = null;
-    const down = (e: PointerEvent) => { if (!comparison.value) return; cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, tx: view.current.tx, ty: view.current.ty, moved: false }; };
+    /** True while the before-and-after line is being dragged. */
+    let sliding = false;
+    const nearLine = (e: PointerEvent) => layer.value === 'swipe' && sectionMode.value === 'off' && Math.abs(e.clientX - cv.getBoundingClientRect().left - swipe.value * box.clientWidth) < 18;
+    const slideTo = (e: PointerEvent) => { swipe.value = Math.min(1, Math.max(0, (e.clientX - cv.getBoundingClientRect().left) / box.clientWidth)); };
+    const down = (e: PointerEvent) => {
+      if (!comparison.value) return;
+      cv.setPointerCapture(e.pointerId);
+      if (nearLine(e)) { sliding = true; stopSweep(); return; }
+      drag = { x: e.clientX, y: e.clientY, tx: view.current.tx, ty: view.current.ty, moved: false };
+    };
     const move = (e: PointerEvent) => {
       const c = comparison.value;
       if (!c) return;
+      if (sliding) { slideTo(e); return; }
+      cv.style.cursor = nearLine(e) ? 'ew-resize' : '';
       if (drag) {
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
         if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
@@ -145,6 +186,7 @@ export function Sheet() {
       hover.value = col >= 0 && row >= 0 && col < c.grid.width && row < c.grid.height ? { c: col, r: row } : null;
     };
     const up = (e: PointerEvent) => {
+      if (sliding) { sliding = false; return; }
       const wasDrag = drag?.moved;
       drag = null;
       const c = comparison.value;
@@ -204,7 +246,7 @@ export function Sheet() {
   return (
     <section class={`sheet ${sectionMode.value !== 'off' || gateMode.value ? 'placing' : ''}`} aria-label="Plan sheet">
       <div class="sheet-frame" ref={wrap}>
-        <canvas ref={canvas} aria-label={!c ? 'Empty plan sheet' : layer.value === 'haul' ? 'Haul plan: arrows from cut to fill over the cut and fill map' : layer.value === 'takeoff' ? 'Takeoff grid over the cut and fill map' : 'Cut and fill map'} />
+        <canvas ref={canvas} aria-label={!c ? 'Empty plan sheet' : layer.value === 'haul' ? 'Haul plan: arrows from cut to fill over the cut and fill map' : layer.value === 'takeoff' ? 'Takeoff grid over the cut and fill map' : layer.value === 'swipe' ? 'Before and after: existing ground left of the line, the design right of it' : 'Cut and fill map'} />
         {c && <Readout c={c} />}
         {c && <Legend c={c} />}
         {c && <TitleBlock c={c} />}
@@ -216,6 +258,7 @@ export function Sheet() {
               <button type="button" aria-pressed={layer.value === 'haul'} onClick={() => (layer.value = 'haul')}>Haul plan</button>
               <button type="button" aria-pressed={layer.value === 'existing'} onClick={() => (layer.value = 'existing')}>Existing</button>
               <button type="button" aria-pressed={layer.value === 'design'} onClick={() => (layer.value = 'design')}>{designWord.value}</button>
+              <button type="button" aria-pressed={layer.value === 'swipe'} onClick={() => (layer.value = 'swipe')}>Before / after</button>
             </div>
             <button type="button" class="btn icon" onClick={() => zoom(1.4)} aria-label="Zoom in">+</button>
             <button type="button" class="btn icon" onClick={() => zoom(1 / 1.4)} aria-label="Zoom out">−</button>
@@ -278,6 +321,14 @@ function Legend({ c }: { c: Comparison }) {
           <li><span class={gate.value ? 'ln dash' : 'bx'} aria-hidden="true" />{gate.value ? 'To or from the gate.' : 'Out or In: leaves or enters the site.'}</li>
         </ul>
         <p>The plan with the least total haul between {side} squares, measured in straight lines. {plan && plan.site_bank_m3 > 0 ? 'Labels are bank volumes.' : 'Nothing needs to move between squares.'}</p>
+      </div>
+    );
+  }
+  if (layer.value === 'swipe') {
+    return (
+      <div class="legend" aria-label="Legend">
+        <p class="lead">Before and after</p>
+        <p>Left of the line: existing ground. Right of it: the {designAdjective.value} surface. Drag the line across. Both are shaded from the northwest with {cl.contourLabel}.</p>
       </div>
     );
   }
