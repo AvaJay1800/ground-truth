@@ -26,10 +26,10 @@ The second app in this repo, at `/estimator/`. Load the ground as it is and the 
 | Takeoff grid | The site cut into lettered and numbered squares (25 to 1,000 ft, or 10 to 500 m), with cut and fill written in each one. Every counted cell lands in exactly one square, so the squares add up to the totals. |
 | Haul plan | Arrows from squares with cut to spare to squares that are short, thicker for more volume, with dashes that travel in the direction of the haul. Each square uses its own cut first; the rest is paired to give the least total volume times distance. Place a gate and earth leaving or arriving is measured to it. |
 | Haul by distance | The on-site moves grouped by how far they go (under 100 ft, 100 to 200 ft, and so on). Enter a free haul distance and the earth moved farther is reported as overhaul, in station yards (yd³ × 100 ft) or m³ × 100 m, with a price line if you want one. |
-| Before and after | A line you slide across the sheet: existing ground on its left, the design on its right, both shaded and contoured the same way so only the shape of the ground changes. Drag it on the map, use the slider, or press "Sweep across" and it travels on its own. |
+| Before and after | A line you slide across the sheet: existing ground on its left, the design on its right, both shaded and contoured the same way so only the shape of the ground changes. Drag it on the map, use the slider, or press "Sweep across" and it travels on its own. On the two built-in examples it can also be drawn from aerial photos: Little Dry Creek as photographed in July 2013 and August 2021, or the practice site in September 2023, with cut and fill laid over the after side. |
 | Worksheet | The whole working on one page, in order: what was compared, cut and fill by depth, adjustments and the plus-or-minus, balance and trucks as numbered arithmetic, the square-by-square table, and the move list. |
 | Take it with you | Three styles, each as a PDF, a PNG sheet and a CSV. **Bid summary** for whoever prices the job. **Takeoff worksheet** for whoever checks the numbers. **Haul plan** for whoever moves the dirt. |
-| Checked | 69 tests, including analytic cases (a pad cut into level ground, a tilted plane that splits into equal wedges), both example sites against an independent NumPy calculation on a different grid (within one percent), the haul plan against a brute-force search of every possible pairing on small cases, the balance against a closed-form answer on a ramp, and hand-worked cases for respread, over-excavation, rock and overhaul. |
+| Checked | 77 tests, including analytic cases (a pad cut into level ground, a tilted plane that splits into equal wedges), both example sites against an independent NumPy calculation on a different grid (within one percent), the haul plan against a brute-force search of every possible pairing on small cases, the balance against a closed-form answer on a ramp, hand-worked cases for respread, over-excavation, rock and overhaul, and where an aerial photo lands on the grid. |
 
 ![Haul plan for Little Dry Creek: arrows from cut to fill on site, and boxes for the earth that leaves](docs/img/estimator-westminster-haul.png)
 
@@ -44,7 +44,7 @@ Try it without files. Two examples open from the first screen, and the files beh
 
 What it does not do yet: read DWG (export LandXML or DXF first), reproject between coordinate systems (both files must share one), honor breaklines in point files, or use a boundary other than where the two surfaces overlap. Haul distances are straight lines between the middle of the cut in one square and the middle of the fill in another; real haul roads are longer, and the plan knows nothing about grades, phasing or what order the work happens in. Estimates are for planning; have a qualified estimator or engineer check before pricing work.
 
-Run it with `cd app && npm run dev`, then open `http://localhost:5173/estimator/`. The examples are rebuilt with `python pipeline/make_westminster_sample.py` and `python pipeline/make_estimator_sample.py`.
+Run it with `cd app && npm run dev`, then open `http://localhost:5173/estimator/`. The examples are rebuilt with `python pipeline/make_westminster_sample.py` and `python pipeline/make_estimator_sample.py`; their aerial photos with `python pipeline/make_aerial_samples.py`.
 
 ## Why I built it
 

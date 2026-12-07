@@ -109,6 +109,26 @@ export function renderLayer(c: Comparison, cl: Classing, sheet: RenderKind): Uin
   return px;
 }
 
+/**
+ * Cut and fill alone, to lay over an aerial photo: the class colors where earth moves, and nothing anywhere else.
+ * Cells within tolerance of grade and cells outside the graded area are left clear so the photo shows through.
+ */
+export function renderOverlay(c: Comparison, cl: Classing): Uint8ClampedArray {
+  const { width: w, height: h } = c.grid;
+  const px = new Uint8ClampedArray(w * h * 4);
+  const cut = CUT.map(rgb), fill = FILL.map(rgb);
+  for (let i = 0; i < w * h; i++) {
+    const dz = c.diff[i];
+    if (dz !== dz) continue;
+    const a = Math.abs(dz);
+    if (a <= cl.grade_m) continue;
+    const base = (dz < 0 ? cut : fill)[Math.min(3, Math.floor(a / cl.step_m))];
+    const o = i * 4;
+    px[o] = base[0]; px[o + 1] = base[1]; px[o + 2] = base[2]; px[o + 3] = 255;
+  }
+  return px;
+}
+
 /** Depth the way it is written on a grade stake: "C 4.2" or "F 1.8". */
 export function stake(dz_m: number, system: UnitSystem, grade_m = 0): string {
   if (dz_m !== dz_m) return '';

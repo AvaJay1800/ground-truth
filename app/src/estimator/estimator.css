@@ -58,6 +58,8 @@ h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
 .seg button { border: 0; background: transparent; padding: 6px 11px; font-weight: 500; color: var(--graphite); border-left: 1px solid var(--rule); white-space: nowrap; }
 .seg button:first-child { border-left: 0; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.seg button:disabled { color: var(--rule); cursor: not-allowed; }
+.field > .seg { align-self: flex-start; }
 .bar .seg { border-color: rgba(251, 252, 250, 0.5); background: transparent; }
 .bar .seg button { color: rgba(251, 252, 250, 0.8); border-left-color: rgba(251, 252, 250, 0.3); }
 .bar .seg button[aria-pressed="true"] { background: var(--sheet); color: var(--ink); }

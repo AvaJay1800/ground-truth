@@ -1,0 +1,60 @@
+{
+ "generated": "2026-12-06",
+ "source": "USDA National Agriculture Imagery Program (NAIP), natural color",
+ "license": "Public domain (US Department of Agriculture)",
+ "read_from": "Microsoft Planetary Computer, collection naip",
+ "how": "Each photo is resampled (bilinear) onto a north-up grid over the footprint of the example's existing-ground file, in that file's coordinate system.",
+ "westminster": {
+  "crs": "EPSG:26913",
+  "unit_m": 1.0,
+  "unit": "m",
+  "bounds": [
+   496900.0,
+   4407700.0,
+   497860.0,
+   4408420.0
+  ],
+  "before": {
+   "file": "aerial-westminster-2013.jpg",
+   "date": "2013-07-16",
+   "item": "co_m_3910516_ne_13_1_20130716_20130917",
+   "url": "https://naipeuwest.blob.core.windows.net/naip/v002/co/2013/co_100cm_2013/39105/m_3910516_ne_13_1_20130716.tif",
+   "native_pixel_m": 1.0,
+   "pixel": 1.0,
+   "width": 960,
+   "height": 720
+  },
+  "after": {
+   "file": "aerial-westminster-2021.jpg",
+   "date": "2021-08-13",
+   "item": "co_m_3910516_ne_13_060_20210813",
+   "url": "https://naipeuwest.blob.core.windows.net/naip/v002/co/2021/co_060cm_2021/39105/16/m_3910516_ne_13_060_20210813.tif",
+   "native_pixel_m": 0.6,
+   "pixel": 0.5,
+   "width": 1920,
+   "height": 1440
+  }
+ },
+ "pad": {
+  "crs": "EPSG:2232",
+  "unit_m": 0.3048006096012192,
+  "unit": "US survey ft",
+  "bounds": [
+   3224984.0,
+   1625759.0,
+   3226184.0,
+   1626659.0
+  ],
+  "before": {
+   "file": "aerial-practice-2023.jpg",
+   "date": "2023-09-25",
+   "item": "co_m_3910427_sw_13_030_20230925_20240104",
+   "url": "https://naipeuwest.blob.core.windows.net/naip/v002/co/2023/co_030cm_2023/39104/m_3910427_sw_13_030_20230925_20240104.tif",
+   "native_pixel_m": 0.3,
+   "pixel": 1.0,
+   "width": 1200,
+   "height": 900
+  },
+  "after": null
+ }
+}

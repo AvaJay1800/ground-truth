@@ -93,6 +93,25 @@ What this example cannot tell you:
 
 Swell factors and truck figures in the estimator are the same cited values as the Oso cleanup (Caterpillar density tables, Cat 745 specifications, Ox Bodies Stampede range); shrink factors, load and dump times remain labeled assumptions. Unit prices are never assumed. They are entered in dollars per cubic yard or cubic meter (overhaul per station yard), and costs are shown in whole dollars. Nothing is converted between currencies.
 
+## Estimator aerial photos
+
+The before-and-after view can be drawn from aerial photos on the two built-in examples. All three photos are real. They come from the USDA National Agriculture Imagery Program (NAIP), natural color, which is in the public domain, read from Microsoft Planetary Computer's copy (collection `naip`). `pipeline/make_aerial_samples.py` reads only the part of each photo that covers the example and writes everything below. `app/public/samples/aerial.json` records the same facts for the app.
+
+| File in `app/public/samples/` | NAIP photo | Flown | Pixel as flown | Pixel as written |
+|---|---|---|---|---|
+| `aerial-westminster-2013.jpg` | `co_m_3910516_ne_13_1_20130716_20130917` | 2013-07-16 | 1 m | 1 m, 960 by 720 pixels |
+| `aerial-westminster-2021.jpg` | `co_m_3910516_ne_13_060_20210813` | 2021-08-13 | 0.6 m | 0.5 m, 1,920 by 1,440 pixels |
+| `aerial-practice-2023.jpg` | `co_m_3910427_sw_13_030_20230925_20240104` | 2023-09-25 | 0.3 m | 1 US survey ft, 1,200 by 900 pixels |
+
+What was done to them: each photo was resampled (bilinear) onto a north-up grid over the exact footprint of the example's existing-ground file, in that file's coordinate system (UTM zone 13N meters for Little Dry Creek, Colorado Central US survey feet for the practice site), then saved as a JPEG. Colors were not changed. Because the photo is already in the example's coordinates, the app places it with a subtraction and a division and does no map projection of its own.
+
+What the photos are not:
+
+- Not the same days as the lidar. At Little Dry Creek the 2013 photo was flown about three months before the first lidar survey began (October 2013), and the 2021 photo about five months after the second one ended (March 2021). The cut and fill drawn over the photo is measured from the lidar, never from the photos.
+- Not a survey product. NAIP is made for mapping farm fields. A feature in the photo can sit a little off the lidar, and tall objects lean away from the camera. I did not measure the offset.
+- Not an after photo on the practice site. The building pad is made up and was never built, so one photo stands on both sides of the line and the design's cut and fill is drawn over the right side. The app says so on the sheet and in the panel. The photo and the terrain model are from different flights.
+- Not available for a visitor's own files. Those stay on the visitor's device, so the app has no location to fetch a photo for and does not try.
+
 ## Estimator takeoff grid and haul plan
 
 Nothing here is a new data source. Both are calculated in the browser from the same cell-by-cell difference as the totals, by `app/src/estimator/takeoff.ts` and `app/src/estimator/movement.ts`.

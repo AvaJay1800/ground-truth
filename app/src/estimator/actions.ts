@@ -3,6 +3,7 @@ import { effect } from '@preact/signals';
 import { SOILS } from '../content/haulDefaults';
 import { overhaulUnits } from './movement';
 import { formatArea, formatLength, formatVolume, ftToM, m3ToYd3, mToFt } from '../math/units';
+import { loadAerial } from './aerial';
 import { compare, NoOverlapError } from './compare';
 import { balanceShift } from './cutfill';
 import { haulCost } from './haulCost';
@@ -12,7 +13,7 @@ import { UNIT_M, UNIT_WORD, type LinearUnit } from './surface';
 import {
   accuracy_m, calculating, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks,
   priceCut, priceExport, priceFill, priceImport, projectName, section, sectionMode, sectionStart, sheetImage, soilId,
-  gate, gateMode, markSolved, movePlan, overex_m, overexArea_m2, overex_m3, overhaulData, priceOverhaul, priceRock, rockDepth_m, rock_m3, freeHaul_m, respread_m, respreadArea_m2, respreadLowers, raise_m, raiseSolvedFor, raiseWords, sample, strip_m, subgrade_m, surfaces, takeoffData, tolerance_m, truckId, units, layer, swipe, tool, view, type ReportStyle, type Slot, type ToolId,
+  gate, gateMode, markSolved, movePlan, overex_m, overexArea_m2, overex_m3, overhaulData, priceOverhaul, priceRock, rockDepth_m, rock_m3, freeHaul_m, respread_m, respreadArea_m2, respreadLowers, raise_m, raiseSolvedFor, raiseWords, sample, strip_m, subgrade_m, surfaces, takeoffData, tolerance_m, truckId, units, layer, swipe, swipeBase, aerial, aerialError, tool, view, type ReportStyle, type Slot, type ToolId,
 } from './state';
 
 function adopt(slot: Slot, s: LoadedSurface) {
@@ -74,6 +75,7 @@ export async function loadSample(): Promise<void> {
     leaveSample();
     sample.value = 'pad';
     projectName.value = 'Practice site: building pad';
+    if (swipeBase.value === 'photo') void showAerial(true);
   } catch (e) {
     loadError.existing.value = `The sample could not be loaded: ${(e as Error).message}`;
     loading.existing.value = loading.design.value = false;
@@ -103,6 +105,7 @@ export async function loadWestminster(): Promise<void> {
     units.value = 'us';
     sample.value = 'westminster';
     projectName.value = 'Little Dry Creek, Westminster CO';
+    if (swipeBase.value === 'photo') void showAerial(true);
   } catch (e) {
     loadError.existing.value = `The Westminster example could not be loaded: ${(e as Error).message}`;
     loading.existing.value = loading.design.value = false;
@@ -351,6 +354,21 @@ export function pickTool(id: ToolId): void {
   if (id === 'haul') { layer.value = 'haul'; view.value = 'plan'; }
   else if (id === 'compare') { layer.value = 'swipe'; view.value = 'plan'; }
   else if (layer.value === 'swipe' || (layer.value === 'haul' && id !== 'trucks' && id !== 'price')) layer.value = 'cutfill';
+}
+
+/** Switch the before-and-after view between the shaded ground and aerial photos. Photos exist for the two built-in examples only. */
+export async function showAerial(on: boolean): Promise<void> {
+  swipeBase.value = on ? 'photo' : 'ground';
+  aerialError.value = null;
+  const id = sample.value;
+  if (!on || !id || aerial.value?.id === id) return;
+  try {
+    const loaded = await loadAerial(id, `${import.meta.env.BASE_URL}samples/`);
+    // The example may have changed while the photos were on their way.
+    if (sample.value === id) aerial.value = { id, ...loaded };
+  } catch (e) {
+    if (sample.value === id) { aerialError.value = `The aerial photos could not be loaded: ${(e as Error).message}.`; swipeBase.value = 'ground'; }
+  }
 }
 
 let sweeping = 0;

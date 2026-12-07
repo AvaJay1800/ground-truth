@@ -2,6 +2,7 @@ import { computed, signal } from '@preact/signals';
 import { SOILS } from '../content/haulDefaults';
 import { balance, type Balance } from '../math/haul';
 import { lengthNumber, type UnitSystem } from '../math/units';
+import type { AerialSite } from './aerial';
 import type { Comparison } from './compare';
 import { quantitiesAt, rockCut } from './cutfill';
 import type { LoadedSurface } from './load';
@@ -79,6 +80,15 @@ export const calculating = signal(false);
 export const layer = signal<Layer>('cutfill');
 /** Where the before-and-after line sits across the sheet, 0 at the left edge to 1 at the right. Existing ground is left of it. */
 export const swipe = signal(0.5);
+/** What the before-and-after view is drawn from: the two shaded surfaces, or aerial photos. Photos exist for the built-in examples only. */
+export const swipeBase = signal<'ground' | 'photo'>('ground');
+/** Whether cut and fill is drawn over the photo on the after side. */
+export const photoOverlay = signal(true);
+/** The loaded photos, and which example they belong to. */
+export const aerial = signal<null | { id: SampleId; site: AerialSite; before: HTMLImageElement; after: HTMLImageElement | null }>(null);
+export const aerialError = signal<string | null>(null);
+/** The photos now on the sheet, or null when the view is the shaded ground. */
+export const aerialShown = computed(() => (swipeBase.value === 'photo' && aerial.value && aerial.value.id === sample.value ? aerial.value : null));
 export const hover = signal<{ c: number; r: number } | null>(null);
 /** Section line in grid cells (fractional), A to B. */
 export const section = signal<{ c0: number; r0: number; c1: number; r1: number } | null>(null);

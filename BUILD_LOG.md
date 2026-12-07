@@ -2,6 +2,37 @@
 
 Dated notes on what was built, what went wrong, what I learned, and one clip-worthy moment per phase.
 
+## 2026-12-06 — Before and after, from the air
+
+David asked whether Before and after could show aerial shots of the area with the earthwork over them. It can, for the two built-in examples.
+
+**Built**
+
+- "Drawn from: Shaded ground or Aerial photos" at the top of the Before and after panel. With photos on, the earlier photo is left of the line and the later one right of it, and cut and fill is drawn over the after side at 60 percent. A checkbox takes the cut and fill off so the two photos can be compared bare.
+- Little Dry Creek: USDA NAIP photos of July 16, 2013 and August 13, 2021. The creek, the pond and the station plaza are plain to see on the right side and absent on the left.
+- Practice site: one NAIP photo, September 25, 2023. The pad is made up and was never built, so the same photo is on both sides and the design is drawn over the right. The sheet and the panel both say so.
+- `pipeline/make_aerial_samples.py` cuts each photo to the example's footprint in the example's own coordinate system, reading only that window from the public copy. The three JPEGs come to about 0.9 MB together and load only when the photo view is first opened.
+- 8 new tests (117 in the app): where a photo lands on the grid when it matches the grid, when it is larger and in feet, and at a known point; how a photo date is written; and that the overlay is clear outside the graded area and on grade, blue for cut, orange for fill, darker when deeper.
+
+**Problems hit**
+
+- On the practice site the compared grid covers only where the two surfaces overlap, which is smaller than the terrain file the photo was cut to. The photo therefore starts off the grid. Placement works in grid cells from real coordinates, so it comes out with negative offsets and the photo simply shows more of the field than the shaded view does.
+- The first version put the "Loading the photos" line and the note for a visitor's own files inside a field, where short screens hide help text until the field has focus. They are plain paragraphs now.
+- At Little Dry Creek the drawing still sits small on the sheet when fitted, because the legend and title block take the bottom of the frame. That was already true; a photo makes it more noticeable. Not fixed here. Scroll to zoom.
+
+**Learned**
+
+- Putting the photo into the example's coordinate system in the pipeline, once, keeps projection math out of the browser. The app's whole share is `(west - originX) / cell`.
+
+**Not done**
+
+- The photo view is on screen only. The PNG, the PDF reports and the CSV do not include it.
+- Not published. The live site still has the build from earlier today.
+
+**Clip-worthy moment**
+
+- "Sweep across" on Little Dry Creek with photos on: a weedy lot and a ditch in 2013, then the line passes and there is a creek with a pond, with the blue of the cut sitting exactly in the new channel.
+
 ## 2026-12-06 — The estimator goes live
 
 David asked for the estimator on daviddonnell.com. It is at `https://daviddonnell.com/demos/ground-truth/estimator/`, built from the `estimator` branch at `ce2bc81` with `app/scripts/publish.mjs` and pushed to the site's repository (`8734c7e`, then `5836d42`). The Oso case study was rebuilt in the same publish and now links to the estimator from its About panel.

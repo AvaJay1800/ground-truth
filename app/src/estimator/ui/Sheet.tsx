@@ -3,12 +3,13 @@ import { useEffect, useRef } from 'preact/hooks';
 import { effect, signal } from '@preact/signals';
 import { formatArea, formatLength, formatVolume, type UnitSystem, lengthNumber } from '../../math/units';
 import { currentHaul, stopSweep } from '../actions';
+import { photoDate, photoPlacement } from '../aerial';
 import type { Comparison } from '../compare';
 import { drawHaul, drawTakeoff, type Pen } from '../overlay';
-import { classing, renderLayer, stake, type Classing, type RenderKind } from '../render';
+import { classing, renderLayer, renderOverlay, stake, type Classing, type RenderKind } from '../render';
 import { UNIT_M } from '../surface';
 import {
-  calculating, comparison, compareError, gate, gateMode, hover, layer, movePlan, projectName, section, sectionMode, sectionStart, sheetImage,
+  aerialShown, calculating, comparison, compareError, gate, photoOverlay, gateMode, hover, layer, movePlan, projectName, section, sectionMode, sectionStart, sheetImage,
   designAdjective, designWord, raiseWords, sampleWords, surfaces, swipe, takeoffData, tolerance_m, units, view as screenView, type Layer, type ReportStyle,
 } from '../state';
 
@@ -37,6 +38,8 @@ export function Sheet() {
   const bitmap = useRef<HTMLCanvasElement | null>(null);
   /** The design side of the before-and-after view. */
   const after = useRef<HTMLCanvasElement | null>(null);
+  /** Cut and fill alone, to lay over the aerial photo. */
+  const overlay = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const cv = canvas.current!, box = wrap.current!;
@@ -56,14 +59,34 @@ export function Sheet() {
       if (!c || !bm) return;
       ctx.imageSmoothingEnabled = v.scale < 3;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(bm, v.tx, v.ty, bm.width * v.scale, bm.height * v.scale);
       const swiping = layer.value === 'swipe' && after.current;
-      if (swiping) {
-        // Existing ground is already down. The design goes over it, right of the line only.
+      const photos = swiping ? aerialShown.value : null;
+      if (photos) {
+        // Aerial photos, placed by their coordinates. The earlier photo goes down first; the later one, and the
+        // cut and fill if it is on, go over it right of the line only.
+        const p = photoPlacement(photos.site.bounds, photos.site.unit_m, c.grid);
+        const put = (img: HTMLImageElement) => ctx.drawImage(img, v.tx + p.col * v.scale, v.ty + p.row * v.scale, p.cols * v.scale, p.rows * v.scale);
         const x = Math.round(swipe.value * w);
+        ctx.imageSmoothingEnabled = true;
+        put(photos.before);
         ctx.save(); ctx.beginPath(); ctx.rect(x, 0, w - x, h); ctx.clip();
-        ctx.drawImage(after.current!, v.tx, v.ty, bm.width * v.scale, bm.height * v.scale);
+        if (photos.after) put(photos.after);
+        if (photoOverlay.value && overlay.current) {
+          ctx.imageSmoothingEnabled = v.scale < 3;
+          ctx.globalAlpha = 0.6;
+          ctx.drawImage(overlay.current, v.tx, v.ty, bm.width * v.scale, bm.height * v.scale);
+          ctx.globalAlpha = 1;
+        }
         ctx.restore();
+      } else {
+        ctx.drawImage(bm, v.tx, v.ty, bm.width * v.scale, bm.height * v.scale);
+        if (swiping) {
+          // Existing ground is already down. The design goes over it, right of the line only.
+          const x = Math.round(swipe.value * w);
+          ctx.save(); ctx.beginPath(); ctx.rect(x, 0, w - x, h); ctx.clip();
+          ctx.drawImage(after.current!, v.tx, v.ty, bm.width * v.scale, bm.height * v.scale);
+          ctx.restore();
+        }
       }
       pxPerMeter.value = v.scale / c.grid.cell;
       const t = takeoffData.value, plan = movePlan.value;
@@ -110,7 +133,10 @@ export function Sheet() {
           ctx.fillStyle = FLAG; ctx.fillRect(tx, y - 12, tw, 24);
           ctx.fillStyle = '#fff'; ctx.fillText(text, tx + 8, y + 1);
         };
-        tag('Before', true); tag('After', false);
+        if (photos) {
+          tag(photoDate(photos.site.before!.date, true), true);
+          tag(photos.site.after ? photoDate(photos.site.after.date, true) : 'Same photo, with the design', false);
+        } else { tag('Before', true); tag('After', false); }
         ctx.textBaseline = 'alphabetic';
       }
     };
@@ -139,10 +165,16 @@ export function Sheet() {
     const stopBitmap = effect(() => {
       const c = comparison.value;
       layer.value; units.value; tolerance_m.value;
-      if (!c) { bitmap.current = null; after.current = null; request(); return; }
+      if (!c) { bitmap.current = null; after.current = null; overlay.current = null; request(); return; }
       const cl = classing(c, units.value, tolerance_m.value);
       bitmap.current = bitmapFor(c, cl, layer.value === 'swipe' ? 'before' : layer.value);
       after.current = layer.value === 'swipe' ? bitmapFor(c, cl, 'after') : null;
+      if (layer.value === 'swipe' && aerialShown.value) {
+        const cv2 = document.createElement('canvas');
+        cv2.width = c.grid.width; cv2.height = c.grid.height;
+        cv2.getContext('2d')!.putImageData(new ImageData(renderOverlay(c, cl) as unknown as Uint8ClampedArray<ArrayBuffer>, c.grid.width, c.grid.height), 0, 0);
+        overlay.current = cv2;
+      } else overlay.current = null;
       if (view.current.fitted !== `${c.grid.width}x${c.grid.height}x${c.grid.cell}`) {
         fit(c);
         // The legend and title block render after this runs; fit again once they have a size.
@@ -151,7 +183,7 @@ export function Sheet() {
       }
       request();
     });
-    const stopOverlay = effect(() => { section.value; sectionStart.value; hover.value; layer.value; takeoffData.value; movePlan.value; gate.value; screenView.value; swipe.value; request(); });
+    const stopOverlay = effect(() => { section.value; sectionStart.value; hover.value; layer.value; takeoffData.value; movePlan.value; gate.value; screenView.value; swipe.value; aerialShown.value; photoOverlay.value; request(); });
 
     const ro = new ResizeObserver(() => { const c = comparison.value; if (c) fit(c); request(); });
     ro.observe(box);
@@ -246,7 +278,7 @@ export function Sheet() {
   return (
     <section class={`sheet ${sectionMode.value !== 'off' || gateMode.value ? 'placing' : ''}`} aria-label="Plan sheet">
       <div class="sheet-frame" ref={wrap}>
-        <canvas ref={canvas} aria-label={!c ? 'Empty plan sheet' : layer.value === 'haul' ? 'Haul plan: arrows from cut to fill over the cut and fill map' : layer.value === 'takeoff' ? 'Takeoff grid over the cut and fill map' : layer.value === 'swipe' ? 'Before and after: existing ground left of the line, the design right of it' : 'Cut and fill map'} />
+        <canvas ref={canvas} aria-label={!c ? 'Empty plan sheet' : layer.value === 'haul' ? 'Haul plan: arrows from cut to fill over the cut and fill map' : layer.value === 'takeoff' ? 'Takeoff grid over the cut and fill map' : layer.value === 'swipe' ? (aerialShown.value ? 'Before and after from the air: the earlier aerial photo left of the line, the later one right of it' : 'Before and after: existing ground left of the line, the design right of it') : 'Cut and fill map'} />
         {c && <Readout c={c} />}
         {c && <Legend c={c} />}
         {c && <TitleBlock c={c} />}
@@ -321,6 +353,23 @@ function Legend({ c }: { c: Comparison }) {
           <li><span class={gate.value ? 'ln dash' : 'bx'} aria-hidden="true" />{gate.value ? 'To or from the gate.' : 'Out or In: leaves or enters the site.'}</li>
         </ul>
         <p>The plan with the least total haul between {side} squares, measured in straight lines. {plan && plan.site_bank_m3 > 0 ? 'Labels are bank volumes.' : 'Nothing needs to move between squares.'}</p>
+      </div>
+    );
+  }
+  const photos = layer.value === 'swipe' ? aerialShown.value : null;
+  if (photos) {
+    const b = photos.site.before!, a = photos.site.after;
+    return (
+      <div class="legend" aria-label="Legend">
+        <p class="lead">Before and after, from the air</p>
+        <p>Left of the line: aerial photo, {photoDate(b.date)}. Right of it: {a ? `aerial photo, ${photoDate(a.date)}` : 'the same photo'}{photoOverlay.value ? `, with ${a ? 'the' : 'the made-up design’s'} cut and fill drawn over it` : ''}.</p>
+        {photoOverlay.value && (
+          <ul class="keys">
+            <li><span class="sw" style={{ background: '#3a84c4' }} aria-hidden="true" />Cut. Darker is deeper.</li>
+            <li><span class="sw" style={{ background: '#e6831c' }} aria-hidden="true" />Fill. Darker is deeper.</li>
+          </ul>
+        )}
+        <p>Photos: USDA NAIP.</p>
       </div>
     );
   }

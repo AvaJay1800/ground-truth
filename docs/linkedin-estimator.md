@@ -121,6 +121,7 @@ Three features went in after the posts above were written. None of the posts men
 | Topsoil respread | Stripped against respread, yard for yard, and whether topsoil is left over or bought. Lowers the earthwork target when the design is finished grade | 0.5 ft stripped everywhere, 0.5 ft back over 40,000 ft²: 2,280 stripped, 741 respread, 1,540 left over |
 | Over-excavation and rock | Unsuitable ground under the pad dug out and replaced; rock in the cut on its own price line | 2 ft over 30,000 ft²: haul away goes from 0 to 2,222 yd³, import from 2,344 to 4,814, truckloads from 227 to 680 |
 | Haul by distance | On-site moves in distance bands; free haul and overhaul in station yards | As drawn: 31 yd³ under 100 ft, 1,436 at 100 to 200 ft, 8,085 at 200 to 500 ft. With 200 ft free haul, 6,884 station yards of overhaul |
+| Aerial photos on Before and after | The built-in examples can be drawn from USDA NAIP aerial photos, with cut and fill over the after side | Little Dry Creek: photos of July 16, 2013 and August 13, 2021. Practice site: one photo, September 25, 2023, on both sides, because the pad was never built |
 
 Limits to keep in any post that uses them: over-excavation is not on the map, rock is one depth under the whole site, and overhaul is on straight lines.
 

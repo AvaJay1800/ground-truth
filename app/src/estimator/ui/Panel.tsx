@@ -5,8 +5,9 @@ import { SOILS, TRUCKS } from '../../content/haulDefaults';
 import { formatLength, formatVolume, mToFt, lengthNumber } from '../../math/units';
 import {
   balanceSite, currentHaul, loadFile, stopSweep, sweepSwipe, overhaulPriceFromStored, overhaulPriceToStored, pickTool, priceFromPerM3, priceToPerM3, removeSurface, reread,
-  setLevelPad, setRaise, setSurfaceUnits,
+  setLevelPad, setRaise, setSurfaceUnits, showAerial,
 } from '../actions';
+import { photoDate } from '../aerial';
 import { CELL_CHOICES_FT, CELL_CHOICES_M } from '../compare';
 import { ACCEPT } from '../load';
 import { dollars } from '../haulCost';
@@ -14,7 +15,7 @@ import { overhaulUnits } from '../movement';
 import { COLUMN_ORDER_LABEL, type ColumnOrder } from '../parse/points';
 import { UNIT_LABEL, UNIT_M, type LinearUnit } from '../surface';
 import {
-  accuracy_m, asDrawn, calculating, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks, priceCut,
+  accuracy_m, aerialError, aerialShown, asDrawn, calculating, photoOverlay, swipeBase, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks, priceCut,
   priceExport, priceFill, priceImport, priceOverhaul, priceRock, freeHaul_m, haulByDistance, overex_m, overex_m3, overexArea_m2, overhaulData,
   respread_m, respreadArea_m2, respreadLowers, rockDepth_m, rock_m3, section, sectionMode, sectionStart, soilId, strip_m, subgrade_m, surfaces,
   designAdjective, designWord, gate, gateMode, movePlan, sample, sampleWords, raiseSolved, squareChoice, squareSizes, swipe, takeoffData, tolerance_m, tool, truckId, units,
@@ -475,8 +476,19 @@ function PricePanel() {
 function ComparePanel() {
   const e = surfaces.existing.value, d = surfaces.design.value;
   const set = (x: number) => { stopSweep(); swipe.value = x; };
+  const id = sample.value, photos = aerialShown.value;
+  const wantPhoto = swipeBase.value === 'photo' && id !== null;
   return (
     <>
+      <div class="field">Drawn from
+        <div class="seg" role="group" aria-label="What the before and after is drawn from">
+          <button type="button" aria-pressed={!wantPhoto} onClick={() => void showAerial(false)}>Shaded ground</button>
+          <button type="button" aria-pressed={wantPhoto} disabled={!id} onClick={() => void showAerial(true)}>Aerial photos</button>
+        </div>
+      </div>
+      {!id && <p class="hint">Aerial photos come with the two built-in examples. Your own files stay on this device, so there is no photo to go with them.</p>}
+      {wantPhoto && !photos && !aerialError.value && <p class="hint" role="status">Loading the photos.</p>}
+      {aerialError.value && <p class="error" role="alert">{aerialError.value}</p>}
       <label class="field">Move the line across the sheet
         <input type="range" min="0" max="100" step="1" value={Math.round(swipe.value * 100)} onInput={(ev) => set(Number((ev.target as HTMLInputElement).value) / 100)} />
         <span class="ends"><span>Before, left of the line</span><span>After, right of it</span></span>
@@ -486,16 +498,42 @@ function ComparePanel() {
         <button type="button" class="btn" onClick={() => set(1)}>All before</button>
         <button type="button" class="btn" onClick={() => set(0)}>All after</button>
       </div>
-      <table class="facts">
-        <tbody>
-          <tr><th>Before</th><td>{e?.fileName ?? 'existing ground'}</td></tr>
-          <tr><th>After</th><td>{d?.fileName ?? `${designAdjective.value} surface`}</td></tr>
-        </tbody>
-      </table>
-      <p class="hint">You can also drag the line on the sheet. Point anywhere to read both elevations and the cut or fill at that spot.</p>
-      <More label="What you are looking at">
-        <p class="hint">Both sides are drawn the same way, shaded from the northwest with contours, so the only thing that changes across the line is the shape of the ground. Outside the graded area the two sides are the same surface.{sample.value === 'westminster' ? ' Here the after side is the 2020 survey, as built.' : ''}</p>
-      </More>
+      {photos ? (
+        <>
+          <label class="check">
+            <input type="checkbox" checked={photoOverlay.value} onChange={(ev) => (photoOverlay.value = (ev.target as HTMLInputElement).checked)} />
+            Draw cut and fill over the after side
+          </label>
+          <table class="facts">
+            <tbody>
+              <tr><th>Before</th><td>Photo, {photoDate(photos.site.before!.date)}</td></tr>
+              <tr><th>After</th><td>{photos.site.after ? `Photo, ${photoDate(photos.site.after.date)}` : 'The same photo'}</td></tr>
+              <tr><th>Source</th><td>USDA NAIP</td></tr>
+            </tbody>
+          </table>
+          <p class="hint">You can also drag the line on the sheet. Point anywhere to read both elevations and the cut or fill at that spot.</p>
+          <More label="What you are looking at">
+            {id === 'westminster' ? (
+              <p class="hint">Two aerial photos from the US Department of Agriculture's NAIP program, cut to the same footprint as the two surveys. The photos and the lidar were not flown on the same days. The 2013 photo is from July 16, 2013, about three months before the first lidar flight (October 2013 to May 2014). The 2021 photo is from August 13, 2021, about five months after the second (May 2020 to March 2021). The cut and fill is measured from the lidar, not from the photos.</p>
+            ) : (
+              <p class="hint">One aerial photo from the US Department of Agriculture's NAIP program, flown {photoDate(photos.site.before!.date)}, cut to the footprint of the terrain file. The building pad is made up and was never built, so there is no after photo. The right side is the same photo with the design's cut and fill drawn over it. The photo and the terrain model are from different flights.</p>
+            )}
+          </More>
+        </>
+      ) : (
+        <>
+          <table class="facts">
+            <tbody>
+              <tr><th>Before</th><td>{e?.fileName ?? 'existing ground'}</td></tr>
+              <tr><th>After</th><td>{d?.fileName ?? `${designAdjective.value} surface`}</td></tr>
+            </tbody>
+          </table>
+          <p class="hint">You can also drag the line on the sheet. Point anywhere to read both elevations and the cut or fill at that spot.</p>
+          <More label="What you are looking at">
+            <p class="hint">Both sides are drawn the same way, shaded from the northwest with contours, so the only thing that changes across the line is the shape of the ground. Outside the graded area the two sides are the same surface.{sample.value === 'westminster' ? ' Here the after side is the 2020 survey, as built.' : ''}</p>
+          </More>
+        </>
+      )}
     </>
   );
 }
