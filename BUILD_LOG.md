@@ -2,6 +2,76 @@
 
 Dated notes on what was built, what went wrong, what I learned, and one clip-worthy moment per phase.
 
+## 2026-12-07 — The estimator on a phone
+
+David opened it on his phone and found three rough spots: the steps were a strip in the middle of the page with no sign that it scrolled, and the start-screen heading rode up into the top bar.
+
+**Built**
+
+- The steps are now a bar fixed to the bottom of the screen on a phone, icon over name, where a thumb reaches them. The open step is marked along its top edge and slides to the middle of the bar.
+- A sign that the bar scrolls: a fade and an arrow on whichever side has more steps, and a step cut off at the edge. Tapping the arrow moves the bar along. The scrollbar itself is hidden.
+- The panel for the open step now sits right under the drawing, with the totals after it. Before, the totals came between them, so with the steps at the bottom a tap would have changed something off screen.
+- Tapping a step after scrolling down brings the drawing and the panel heading back on screen.
+- The six layer tabs on the drawing are two rows of three on a phone. They were one row clipped at the edge, so "As built" and "Before / after" could not be reached from the tabs at all.
+
+**Problems hit**
+
+- The heading. The start screen was laid over the sheet and centered in it. On a phone its text is taller than the sheet, and centered text that does not fit spills out of the top as well as the bottom, so the heading landed on the top bar. On a phone the start screen now sets the height of its own box.
+- My arrow buttons picked up the step buttons' styles, because `.rail button` outranks `.rail-more`. On the first try they sat at the top of the bar and, worse, would have shown on the desktop. Caught in the first screenshot.
+- Legends made only of sentences were empty outlined boxes on a phone, because phone rules hide legend sentences to give the drawing room. Those legends are hidden there now. The same words are in the panel.
+
+**Learned**
+
+- Moving one thing on a phone moves the question of what sits next to it. Putting the steps at the bottom only works if what they change is in view.
+
+**Not done**
+
+- Checked at 390 by 844 and 360 by 640 in a desktop browser set to phone size, with touch on. Not on a real phone.
+- On the smallest phones the legend still covers the lower edge of the drawing until you zoom or pan.
+- The top bar is three rows on a phone once a job is loaded. Left alone.
+- Published to daviddonnell.com the same day (site `f70a468`) and checked there at phone size in a desktop browser: the bar is fixed to the bottom, the heading sits below the top bar, the layer tabs are two rows, and there are no console errors. Still not seen on a real phone.
+
+**Clip-worthy moment**
+
+- None. This is the kind of fix nobody films.
+
+## 2026-12-07 — Aerial photos and grid files go live; a tab icon of its own
+
+**Built**
+
+- Published the aerial photo view and the ASCII grid reader to daviddonnell.com (ground-truth `8943ad0`, site `3c2ad60`).
+- Replaced the browser tab icon. It had been the purple lightning bolt from the Vite starter template since the first day. It is now a cross section, which was David's idea: a solid level line for design grade, a dashed line at 45 degrees for existing ground crossing it, a blue wedge where the ground is above grade (cut) and an orange wedge where it is below (fill), on a dark tile. My first try copied the home-screen icons, a blue block under a line and an orange block over it. The section says more: it is the drawing an estimator already knows.
+- The home-screen icons redrawn as the same section, so a phone shows what the tab shows. The maskable ones are full squares with the drawing inside the middle 80 percent, and the iOS one is a full square too, because the phone cuts its own shape and paints transparency black.
+- `pipeline/make_icons.py` draws every PNG icon. There was no script for them before.
+- A 32-pixel PNG of the same drawing for browsers that do not take an SVG icon, and the home-screen icon link on the estimator page, which had been missing.
+
+**Checked on the live site**
+
+- Every new file answers with the right type and size: the script, the stylesheet, `aerial.json` and the three photos.
+- Little Dry Creek, Before and after, Aerial photos: July 2013 on the left, August 2021 on the right, cut and fill over the pond and channel. No console errors.
+- The live script contains the grid reader.
+
+**Problems hit**
+
+- None with the deploy. The new files were checked with throwaway query strings until six in a row came back right, then by their real addresses, so the home-page fallback was never cached under a new file name.
+
+**Learned**
+
+- A starter template leaves things behind that nobody chose. The tab icon is the first thing a visitor sees of the page and it was someone else's logo for seven weeks.
+
+**Not done**
+
+- The new icons went live later the same day with the phone layout (site `f70a468`).
+- On the live site I did not drop a grid file onto the page, open the practice site's photo, or try the exports.
+- At 16 pixels the dashes run together into a light diagonal edge. The line and the two wedges still read; the dashes show from 32 pixels up.
+- The tab icon is an SVG drawn by hand and the PNGs come from the script. They match now, but a change to one has to be made in the other.
+- Not seen on a real phone's home screen.
+- Browsers keep tab icons for a long time. A visitor who has been to the page before may see the old one for a while after the new one is published.
+
+**Clip-worthy moment**
+
+- None today. The recording is the clip.
+
 ## 2026-12-07 — A grid that was read as three points
 
 David asked whether every file type the estimator accepts had been tested. Checking turned up one that was accepted and read wrong.

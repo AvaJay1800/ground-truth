@@ -69,7 +69,9 @@ h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
 .work { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--panel-w); min-height: 0; }
 
 /* Steps, down the left in the order the work is done */
-.rail { background: var(--sheet); border-right: 1px solid var(--rule); padding: 10px 0; overflow-y: auto; display: flex; flex-direction: column; }
+.rail { background: var(--sheet); border-right: 1px solid var(--rule); display: flex; flex-direction: column; min-height: 0; }
+.rail-scroll { flex: 1; min-height: 0; padding: 10px 0; overflow-y: auto; display: flex; flex-direction: column; }
+.rail .rail-more { display: none; }
 .rail ol, .rail ul { list-style: none; }
 .rail ul { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule-soft); }
 .rail button { width: 100%; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 0 9px; align-items: center; text-align: left; border: 0; border-left: 4px solid transparent; background: transparent; padding: 8px 10px 8px 9px; }
@@ -247,12 +249,17 @@ h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
 @container (max-width: 560px) {
   .titleblock, .readout.muted { display: none; }
   .sheet-tools { left: 8px; right: 8px; top: 8px; flex-wrap: wrap; }
-  .sheet-tools .seg button { padding: 6px 9px; }
+  .sheet-tools .seg { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+  .sheet-tools .seg button { padding: 7px 4px; }
+  .sheet-tools .seg button:nth-child(3n + 1) { border-left: 0; }
+  .sheet-tools .seg button:nth-child(n + 4) { border-top: 1px solid var(--rule); }
   .readout { top: auto; bottom: 8px; left: 8px; right: 8px; max-width: none; width: auto; z-index: 2; }
   .legend { left: 8px; right: 8px; bottom: 8px; max-width: none; padding: 7px 9px; }
   .legend ol { grid-template-columns: 1fr 1fr; gap: 2px 10px; font-size: 11.5px; }
   .legend .sw { width: 16px; height: 10px; }
   .legend p { display: none; }
+  /* A legend that was only sentences would be an empty box here. The same words are in the panel below. */
+  .legend:not(:has(ol, ul)) { display: none; }
 }
 
 .sheet.placing .readout.muted { display: none; }
@@ -337,17 +344,33 @@ table.ws { width: 100%; border-collapse: collapse; font-size: 14px; font-variant
   .screen { height: auto; display: flex; flex-direction: column; }
   .bar { flex-wrap: wrap; gap: 10px 14px; }
   .work { display: contents; }
-  .sheet-wrap { order: 1; height: 58vh; min-height: 360px; }
-  .totals { order: 2; display: grid; grid-template-columns: 1fr 1fr; overflow: visible; }
+  /* The steps are a bar fixed to the bottom of the screen, so the page leaves room for it. */
+  .screen { padding-bottom: calc(57px + env(safe-area-inset-bottom, 0px)); }
+  .sheet-wrap { order: 1; height: 58vh; min-height: 380px; }
+  /* The start screen is taller than the sheet on a phone. Let it set the height, so its heading cannot ride up into the top bar. */
+  .sheet-wrap.is-empty { height: auto; min-height: 0; }
+  .sheet-wrap.is-empty .empty { position: relative; inset: auto; margin: 10px; padding: 26px 22px; justify-content: flex-start; }
+  .totals { order: 3; display: grid; grid-template-columns: 1fr 1fr; overflow: visible; }
   .t { white-space: normal; border-bottom: 1px solid var(--rule); border-top-width: 3px; }
   .totals .how { display: block; grid-column: 1 / -1; margin: 10px 14px; padding: 0; text-align: left; }
-  .rail { order: 3; flex-direction: row; overflow-x: auto; padding: 0; border-right: 0; border-bottom: 1px solid var(--ink); position: sticky; top: 0; z-index: 6; }
+  .rail { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; border-right: 0; border-top: 1.5px solid var(--ink); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .rail-scroll { flex-direction: row; padding: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .rail-scroll::-webkit-scrollbar { display: none; }
   .rail ol, .rail ul { display: flex; margin: 0; padding: 0; border: 0; }
-  .rail button { grid-template-columns: 22px auto; border-left: 0; border-bottom: 4px solid transparent; padding: 9px 12px 6px; white-space: nowrap; }
-  .rail button[aria-current="step"] { border-bottom-color: var(--ink); }
+  .rail ul { border-left: 1px solid var(--rule); }
+  .rail button { display: flex; flex-direction: column; align-items: center; gap: 3px; width: auto; min-width: 68px; height: 55px; border-left: 0; border-top: 3px solid transparent; padding: 6px 11px 5px; white-space: nowrap; text-align: center; }
+  .rail button[aria-current="step"] { border-top-color: var(--ink); }
+  .rail .name { font-family: var(--cond); font-size: 15px; line-height: 1.1; }
   .rail .state { display: none; }
-  .rail .ico { grid-row: 1; margin: 0; width: 22px; height: 22px; }
-  .ctx { order: 4; border-left: 0; }
+  .rail .ico { margin: 0; width: 22px; height: 22px; }
+  /* A fade and an arrow on whichever side has more steps. Tapping the arrow moves the bar along. */
+  .rail .rail-more { display: grid; align-items: center; position: absolute; top: 0; bottom: env(safe-area-inset-bottom, 0px); width: 44px; min-width: 0; height: auto; border: 0; padding: 0 8px; color: var(--ink); opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+  .rail .rail-more:hover { background-color: transparent; }
+  .rail .rail-more.right { right: 0; justify-items: end; background: linear-gradient(to right, rgba(251, 252, 250, 0), var(--sheet) 55%); }
+  .rail .rail-more.left { left: 0; justify-items: start; background: linear-gradient(to left, rgba(251, 252, 250, 0), var(--sheet) 55%); }
+  .rail .rail-more.left svg { transform: scaleX(-1); }
+  .rail.more-right .rail-more.right, .rail.more-left .rail-more.left { opacity: 1; pointer-events: auto; }
+  .ctx { order: 2; border-left: 0; border-bottom: 1.5px solid var(--ink); }
   .ctx-body { overflow: visible; container-type: normal; }
   .sheet { padding: 10px; }
   .empty { inset: 10px; padding: 24px; }

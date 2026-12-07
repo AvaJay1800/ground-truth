@@ -64,7 +64,7 @@ export function App() {
         </header>
         <main class="work">
           <Rail />
-          <div class="sheet-wrap">
+          <div class={`sheet-wrap${empty && !loading.existing.value ? ' is-empty' : ''}`}>
             <Sheet />
             {comparison.value && view.value === 'worksheet' && <Worksheet />}
             {empty && !loading.existing.value && (

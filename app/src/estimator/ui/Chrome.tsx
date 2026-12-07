@@ -50,12 +50,64 @@ export function Rail() {
       </li>
     );
   };
+  // On a phone the steps are a bar along the bottom that scrolls sideways. These say which way there is more.
+  const scroller = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+  const measure = () => {
+    const e = scroller.current;
+    if (!e) return;
+    const left = e.scrollLeft > 4, right = e.scrollLeft + e.clientWidth < e.scrollWidth - 4;
+    setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+  };
+  useEffect(() => {
+    measure();
+    const e = scroller.current;
+    if (!e || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(e);
+    return () => ro.disconnect();
+  }, []);
+  const calm = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+  const nudge = (dir: 1 | -1) => scroller.current?.scrollBy({ left: dir * scroller.current.clientWidth * 0.6, behavior: calm() });
+
+  // Keep the open step in view in the bar, and on a phone bring its drawing and its panel back on screen.
+  const current = tool.value;
+  const first = useRef(true);
+  useEffect(() => {
+    const e = scroller.current;
+    if (!e) return;
+    const start = first.current;
+    first.current = false;
+    if (e.scrollWidth > e.clientWidth + 4) {
+      const b = e.querySelector<HTMLElement>('[aria-current="step"]');
+      if (b) {
+        const br = b.getBoundingClientRect(), er = e.getBoundingClientRect();
+        e.scrollTo({ left: e.scrollLeft + br.left - er.left - (e.clientWidth - br.width) / 2, behavior: start ? 'auto' : calm() });
+      }
+    }
+    if (start || !window.matchMedia('(max-width: 860px)').matches) return;
+    const sheet = document.querySelector('.sheet-wrap'), panel = document.querySelector('.ctx');
+    if (!sheet || !panel) return;
+    const band = window.innerHeight - (e.closest('.rail')?.getBoundingClientRect().height ?? 0) - 48;
+    const panelTop = panel.getBoundingClientRect().top;
+    if (sheet.getBoundingClientRect().top < -8 || panelTop > band) sheet.scrollIntoView({ block: 'start', behavior: calm() });
+  }, [current]);
+
   return (
-    <nav class="rail" aria-label="Steps">
-      <ol>{TOOL_ORDER.map((id, i) => item(id, i + 1))}</ol>
-      <ul>{TOOL_EXTRAS.map((id) => item(id))}</ul>
+    <nav class={`rail${more.left ? ' more-left' : ''}${more.right ? ' more-right' : ''}`} aria-label="Steps">
+      <div class="rail-scroll" ref={scroller} onScroll={measure}>
+        <ol>{TOOL_ORDER.map((id, i) => item(id, i + 1))}</ol>
+        <ul>{TOOL_EXTRAS.map((id) => item(id))}</ul>
+      </div>
+      {/* Shown on a phone only. The steps themselves are reachable by keyboard and screen reader, so these are extra. */}
+      <button type="button" class="rail-more left" tabIndex={-1} aria-hidden="true" onClick={() => nudge(-1)}><Chevron /></button>
+      <button type="button" class="rail-more right" tabIndex={-1} aria-hidden="true" onClick={() => nudge(1)}><Chevron /></button>
     </nav>
   );
+}
+
+function Chevron() {
+  return <svg viewBox="0 0 12 20" width="12" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M3 3l7 7-7 7" /></svg>;
 }
 
 /** The numbers that matter whatever step is open. */
