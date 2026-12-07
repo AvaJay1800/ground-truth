@@ -14,7 +14,7 @@ The second app in this repo, at `/estimator/`. Load the ground as it is and the 
 
 | | |
 |---|---|
-| One screen, in job order | Eight steps down the left: Surfaces, Topsoil and paving, Soil and rock, Balance, Haul, Trucks, Price, Before and after, with a section check under them. The open step sits on the right with its own inputs and results. Cut, fill, haul away, bring in, truckloads and cost stay on screen along the bottom. Checked on the practice site with every option on: no step scrolls at 1280 × 720 or larger. |
+| One screen, in job order | Seven numbered steps down the left, each with its own drawing: Surfaces, Topsoil and paving, Soil and rock, Balance, Haul, Trucks, Price. Two checks sit under them and can be opened at any point: Section, and Before and after. The open step sits on the right with its own inputs and results. Cut, fill, haul away, bring in, truckloads and cost stay on screen along the bottom. Checked on the practice site with every option on: no step scrolls at 1280 × 720 or larger. |
 | Reads | LandXML surfaces (Civil 3D, Trimble Business Center, OpenRoads), GeoTIFF elevation models (drone, lidar), DXF (3D faces, or points and contours with elevations), and survey point files (PNEZD, XYZ, CSV with headers). Feet, US survey feet or meters. |
 | No design yet | Type an elevation and compare the site against a level pad. |
 | Method | Both surfaces are sampled at the centers of one grid (1 ft by default on small sites) and the difference, design minus existing, is summed cell by cell. TINs are sampled exactly inside each triangle; grids are interpolated between cell centers. |

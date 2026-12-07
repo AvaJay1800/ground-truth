@@ -6,8 +6,9 @@ import { currentHaul, exportPng, exportStyleCsv, loadSample, loadWestminster, pi
 import { stake } from '../render';
 import {
   comparison, movePlan, overex_m, raiseWords, respread_m, rockDepth_m, sample, section, strip_m, subgrade_m, surfaces, tool, units, view,
-  TOOL_ORDER, type ReportStyle, type ToolId,
+  TOOL_EXTRAS, TOOL_ORDER, type ReportStyle, type ToolId,
 } from '../state';
+import { StepIcon } from './Icons';
 import { TOOLS } from './Panel';
 
 /** One line under each step's name: what is set there now. */
@@ -33,7 +34,7 @@ function status(id: ToolId): string {
   return '';
 }
 
-/** The steps of an estimate, in the order the work is done. */
+/** The steps of an estimate, in the order the work is done, then the two checks you can open at any point. */
 export function Rail() {
   const ready = !!comparison.value;
   const item = (id: ToolId, n?: number) => {
@@ -41,8 +42,8 @@ export function Rail() {
     return (
       <li key={id}>
         <button type="button" aria-current={tool.value === id ? 'step' : undefined} class={off ? 'off' : ''} title={off ? 'Load both surfaces first' : TOOLS[id].purpose} onClick={() => pickTool(id)}>
-          <span class="num" aria-hidden="true">{n ?? '·'}</span>
-          <span class="name">{TOOLS[id].title}</span>
+          <StepIcon id={id} />
+          <span class="name">{n !== undefined && <span class="no">{n}</span>}{TOOLS[id].title}</span>
           <span class="state">{status(id)}</span>
         </button>
       </li>
@@ -51,7 +52,7 @@ export function Rail() {
   return (
     <nav class="rail" aria-label="Steps">
       <ol>{TOOL_ORDER.map((id, i) => item(id, i + 1))}</ol>
-      <ul>{item('section')}</ul>
+      <ul>{TOOL_EXTRAS.map((id) => item(id))}</ul>
     </nav>
   );
 }

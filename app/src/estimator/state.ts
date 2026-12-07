@@ -101,9 +101,10 @@ export const priceOverhaul = signal<number | null>(null);
 
 /** The plan sheet, or the full worksheet behind the numbers. */
 export const view = signal<'plan' | 'worksheet'>('plan');
-/** The steps of an estimate in the order the work is done, plus the section check. One is open in the right-hand panel. */
+/** The steps of an estimate in the order the work is done, plus two checks that sit outside the order: the section and the before and after. One is open in the right-hand panel. */
 export type ToolId = 'surfaces' | 'topsoil' | 'soil' | 'balance' | 'haul' | 'trucks' | 'price' | 'compare' | 'section';
-export const TOOL_ORDER: ToolId[] = ['surfaces', 'topsoil', 'soil', 'balance', 'haul', 'trucks', 'price', 'compare'];
+export const TOOL_ORDER: ToolId[] = ['surfaces', 'topsoil', 'soil', 'balance', 'haul', 'trucks', 'price'];
+export const TOOL_EXTRAS: ToolId[] = ['section', 'compare'];
 export const tool = signal<ToolId>('surfaces');
 
 // Takeoff squares and the earth-movement plan, both derived from the comparison.

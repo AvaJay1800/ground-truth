@@ -14,8 +14,9 @@ Three features in one afternoon made the left panel a long scroll. David asked w
 - Examples and Export moved to menus in the top bar.
 - Opening Haul puts the haul plan on the sheet. Leaving it for an earlier step goes back to cut and fill.
 - On a phone the order is sheet, totals, steps as a row of tabs, then the open step.
+- A drawing for each step, in ink only, where the circled number used to be. The number now sits beside the step's name, in the rail and in the panel heading. The rail went from 164 to 190 px so "2 Topsoil and paving" stays on one line.
 
-- Step 8, Before and after, added the same day at David's request: a line you slide across the sheet with existing ground on its left and the design on its right. It can be dragged on the map, moved with a slider, or sent across on its own with "Sweep across". 4 new tests (108 in the app).
+- Before and after, added the same day at David's request, first as step 8. He then moved it under Section: both are checks you can open at any point, not steps of the estimate, so neither has a number. It is a line you slide across the sheet with existing ground on its left and the design on its right. It can be dragged on the map, moved with a slider, or sent across on its own with "Sweep across". 4 new tests (108 in the app).
 
 **Problems hit**
 

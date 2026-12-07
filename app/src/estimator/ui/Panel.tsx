@@ -20,6 +20,7 @@ import {
   TOOL_ORDER, type Slot, type ToolId,
 } from '../state';
 import type { Balance } from '../../math/haul';
+import { StepIcon } from './Icons';
 import { SectionChart } from './SectionChart';
 
 const FT = 0.3048006096;
@@ -528,7 +529,7 @@ export function ContextPanel() {
   return (
     <aside class="ctx" aria-label={TOOLS[id].title}>
       <header class="ctx-head">
-        <h2>{at >= 0 && <span class="num" aria-hidden="true">{at + 1}</span>}{TOOLS[id].title}</h2>
+        <h2><StepIcon id={id} size={26} />{at >= 0 && <span class="no">{at + 1}</span>}{TOOLS[id].title}</h2>
         <p>{TOOLS[id].purpose}</p>
       </header>
       <div class="ctx-body">
