@@ -2,6 +2,24 @@
 
 Dated notes on what was built, what went wrong, what I learned, and one clip-worthy moment per phase.
 
+## 2026-12-06 — The estimator goes live
+
+David asked for the estimator on daviddonnell.com. It is at `https://daviddonnell.com/demos/ground-truth/estimator/`, built from the `estimator` branch at `ce2bc81` with `app/scripts/publish.mjs` and pushed to the site's repository (`8734c7e`, then `5836d42`). The Oso case study was rebuilt in the same publish and now links to the estimator from its About panel.
+
+**Checked on the live site**
+
+- The estimator opens Little Dry Creek with the same totals as the local build: cut 331,390 yd³, fill 78,419 yd³, 44.6 acres. No console errors.
+- All six sample files and the estimator's scripts and stylesheet are served with the right content types.
+- The Oso page loads and draws its map.
+
+**Problems hit**
+
+- The site answers a missing file with its home page and a 200, and `_headers` marks everything under `/demos/ground-truth/assets/` as cacheable for a year. I requested the new main script while the deploy was still rolling out, so Cloudflare cached the home page under that script's address and the Oso page could not start. The fix was a second push that renames the script (`main-BRCq8Vea-2.js`), which gives it an address the cache had never seen. The rename is by hand in the site's repository; the next publish replaces it.
+
+**Learned**
+
+- After a push, do not request a new asset's real address until the deploy has finished. Check with a throwaway query string first (`?probe=1`), which the cache stores separately, and only then load the page.
+
 ## 2026-12-06 — One screen, in job order
 
 Three features in one afternoon made the left panel a long scroll. David asked whether everything could fit on one screen, with tools on the left or top and a contextual window on the right, and wanted to sort it by grouping first. We did a card sort: 49 cards, each marked as something you set, read or click. He chose job order for the tools so a new user can follow it.
