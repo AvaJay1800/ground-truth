@@ -37,8 +37,9 @@ Live links to use everywhere:
 ## If time
 
 - [ ] Sales deck: fill in the three bracketed lines on the last slide (your name, email or phone, link to the estimator).
-- [ ] Add a Ground Truth card to daviddonnell.com (Claude). The home and work pages do not link to the demo today, so the only way in is a direct link.
-- [ ] Add a link preview image to the estimator page (Claude). Neither demo page has one, so a pasted link shows no picture in LinkedIn messages or email.
+- [x] Add a Ground Truth card to daviddonnell.com. Done December 6: it sits where the Contractor Quote Builder card was, on the home and work pages.
+- [x] Add a link preview image to the estimator page. Done December 6, for the Oso page too.
+- [ ] Paste the estimator link into LinkedIn's Post Inspector once, so LinkedIn fetches the new preview picture before you post.
 - [ ] Send the estimator to five people who bid or run earthwork, one message each, with the ask from the deck: "bring two files from a job you already bid." Names are yours to pick.
 - [ ] Add the estimator to the Featured section of your LinkedIn profile.
 
