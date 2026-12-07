@@ -1,69 +1,149 @@
 # LinkedIn: Ground Truth Estimator
 
-Draft for David to edit. Voice rules applied: American spelling, no em dashes, no self-praise words, plain and specific.
+Three drafts for David to edit, written for people who bid and build earthwork. Voice rules applied: American spelling, no em dashes, no self-praise words, plain and specific. Trade terms are used the way an estimator uses them: bank, loose and compacted yards, shrink and swell, import and export, topo, finished grade, subgrade.
 
-## Where to show it
+One thing only you can settle: the posts say "I design software for people who do this work. I am not an estimator." Keep that line or rewrite it in your own words, but do not drop the idea. It is what makes the invitation to correct you believable.
 
-1. **Live demo** at `daviddonnell.com/demos/ground-truth/estimator/`. This is the link in the post. People click "Open a real job: Little Dry Creek" and have a cut and fill map in a few seconds.
-2. **GitHub repo** `AvaJay1800/ground-truth`, linked in the first comment. The README leads with the estimator, the Little Dry Creek plan sheet, and how it was checked.
-3. **LinkedIn** carries the image and the story. A 20 to 30 second screen recording does better than a still: open the real job, switch layers, draw a section line, open the report.
+## Where each file came from
 
-## Post
+The facts the posts lean on, in one place, so an edit does not drift from them. Full detail and links are in `DATA_SOURCES.md`.
 
-Between 2013 and 2020, about 331,000 cubic yards of earth came out of a creek corridor in Westminster, Colorado. I measured it from my browser.
+**On a real job**
 
-The place is Little Dry Creek, beside the commuter rail station. The city and the Mile High Flood District rebuilt the creek and lowered the flood plain. USGS flew lidar over it before the work and again after, and both surveys are public.
+| File | Who makes it | What it usually arrives as |
+|---|---|---|
+| Existing ground (the topo) | A surveyor's field shots, a drone flight processed into a surface, or public lidar when nobody has been on site yet | A points file (PNEZD), a LandXML surface, a GeoTIFF elevation model from the drone software, or contours in a DXF |
+| Design grade | The civil engineer, in Civil 3D or OpenRoads. When the bid set is PDF only, someone on the contractor's side rebuilds it from the contours and spot elevations in takeoff software | A LandXML surface or a DXF. It is finished grade, so the dirt stops lower, at subgrade |
 
-I built a small tool that takes two ground surfaces and draws the cut and fill map between them. For this one I gave it the 2013 survey and the 2020 survey. Blue is where ground came out. Orange is where it went in.
+**Little Dry Creek, Westminster, Colorado (real, as built)**
 
-It is meant for the everyday version of that problem. Someone has the ground as it is, someone else has the ground as designed, and the two files do not open in the same program.
+| File | Source |
+|---|---|
+| Existing ground | USGS 3D Elevation Program, 1 meter bare-earth lidar model, project `CO_SoPlatteRiver_Lot5_2013`, flown October 2013 to May 2014, before the work |
+| Design | None. The design surface for the job is not public |
+| Stand-in for design | The next USGS flight, project `CO_DRCOG_2020_B20`, flown May 2020 to March 2021, after the work. So the result is an as-built quantity |
+| What I did to them | Cut the same 960 by 720 m window from each. Raised the 2020 survey 3.3 inches (0.085 m) to match the 2013 survey on ground that did not move. Outlined the grading by hand: 44.6 acres. Ignored differences under 0.28 ft |
+| What it is not | Not the contract limit, not a pay quantity. Seven years of change inside the outline, and the pond only down to its water surface |
 
-What it reads: LandXML from Civil 3D or Trimble Business Center, GeoTIFF from a drone or lidar flight, DXF, or a plain survey points file. Feet or meters.
+**Practice site (simulated design)**
 
-What you get: cut, fill and net with a plus-or-minus, the deepest cut and fill written the way they go on a grade stake, a cross-section along any line you draw, truckloads and working days, and a one-page report.
+| File | Source |
+|---|---|
+| Existing ground | USGS 3D Elevation Program terrain near Parker, Colorado, a 1,200 by 900 ft window in Colorado Central state plane, US survey feet. Real |
+| Design | A building pad I made up: 380 by 240 ft at elevation 6,142.5, 3:1 side slopes run out to existing ground, written as a LandXML surface the way Civil 3D would export one. Not a real project |
 
-Two things I cared about as a designer:
+## Post 1: the two files
 
-It runs in the browser. Your project files are read on your own machine and never uploaded. For a contractor with a bid on the table, that matters.
+Every earthwork number starts with two files. Most of the trouble starts there too.
 
-It says what it assumed. The Westminster number is as built, not a design, and the tool says so on the map, in the report and on the exported sheet. The two surveys disagreed by about three inches on ground that never moved, so the tool removes that offset and ignores anything smaller than what the surveys can resolve.
+The first is existing ground, the topo. It comes from a surveyor's field shots, from a drone flight, or from public lidar when you are sizing up a site before anyone has walked it.
 
-I checked the totals against a separate calculation. They agree within one percent.
+The second is design grade. The civil engineer builds it in Civil 3D or OpenRoads. On a good day you get the surface as a LandXML file. On most days you get PDF plans, and someone on your side rebuilds it from the contours and spot elevations.
 
-Open the real job, then try your own files. I would like to hear where it breaks.
+Cut and fill is one surface minus the other. I built a tool that does that subtraction where you can see it: drop in both files and get the cut and fill map, the quantities, and a plus-or-minus that comes from how accurate the surfaces are.
+
+To try it on real ground I used Little Dry Creek in Westminster, Colorado, beside the commuter rail station. The city and the Mile High Flood District regraded the creek and lowered the flood plain.
+
+Where my two files came from:
+
+Existing ground is USGS 3DEP lidar, the 1 meter bare-earth model, flown between October 2013 and May 2014. Before the work.
+
+Design: I do not have one. The design surface for that job is not public. So I used the next USGS flight, May 2020 to March 2021, after the work. That makes this an as-built quantity and not a bid quantity, and the tool says "As built" on the map, in the report and in every export.
+
+Before trusting the difference, I compared the two flights on ground that never moved. They sat 3.3 inches apart. Across 44.6 acres, that offset alone is about 20,000 cubic yards of dirt that does not exist. The tool takes it out, then ignores anything under 0.28 ft, which is as fine as these two surveys can tell apart.
+
+What is left: about 331,000 cubic yards of cut and 78,000 of fill inside the area I outlined. I drew that outline around the grading I could see. It is not the contract limit and this is not the job's pay quantity.
+
+What it reads: LandXML from Civil 3D or Trimble Business Center, GeoTIFF from a drone or lidar flight, DXF, or a surveyor's points file. Feet, US survey feet or meters. It handles topsoil strip and the pavement or slab section, because the engineer's surface is finished grade and the dirt stops at subgrade.
+
+It runs in the browser. Your files are read on your own machine and never uploaded. With a bid on the table, that matters.
+
+I design software for people who do this work. I am not an estimator. Both Little Dry Creek files are on the first screen to download and load yourself. If a term or a step is wrong, tell me.
 
 [link to the live demo]
 
-If you estimate or manage earthwork and want something like this shaped around your own workflow, send me a message.
+## Post 2: where the dirt goes
 
-## First comment
+A cut and fill total tells you how much dirt. It does not tell you where it goes.
+
+Here is a building pad on a hillside. The ground is real USGS terrain near Parker, Colorado. The pad is one I made up to practice on: 380 by 240 ft, 3:1 slopes.
+
+Cut 9,553 yards. Fill 10,707. On paper the site is 1,155 yards short.
+
+It is short by more than that. Bank yards shrink when you compact them. At a shrink of 0.90, that fill takes 11,897 bank yards to build, so the import is 2,344 yards. Twice what the raw numbers say. Shrink is a setting, by material, and the tool shows the arithmetic line by line so you can check it.
+
+Then the part I wanted to see. The tool cuts the site into 50 ft squares, lettered and numbered like a takeoff grid. Each square uses its own cut first. What is left over gets paired, cut squares to fill squares, for the least total haul: yards times distance, added up across the site.
+
+The picture is the result. Blue is cut, orange is fill, and every arrow is dirt moving from one square to another. Thicker arrows carry more. On screen, dashes travel along them in the direction of the haul. Average haul on this pad: 263 ft.
+
+Same view on Little Dry Creek, a real creek job in Westminster measured from two USGS lidar flights: about 87,000 yards stays on site and about 244,000 bank yards has nowhere to go. That is 308,000 loose yards at a swell of 1.26, and roughly 23,600 tri-axle loads. Those figures describe the two surveys. They are not a record of how the contractor ran the job.
+
+What it does not know: haul roads, grades, phasing, or what you dig first. Distances are straight lines from the middle of the cut to the middle of the fill. Treat it as a first look at the mass haul, not a plan of operations.
+
+Place the site gate where the trucks come in, and the import and export get measured to it.
+
+[link to the live demo]
+
+## Post 3: three people, three pages
+
+One takeoff gets read by three people, and each of them wants a different first page.
+
+The person pricing the job wants cut, fill, net, the range on each, the balance after shrink, truckloads and a cost built from their own unit prices.
+
+The person checking the takeoff wants every square: cut and fill in each one, rows and columns that add up to the total, and the volumes broken out by depth.
+
+The person moving the dirt wants a map with arrows and a short list: this much from C4 to D6, how far, and what leaves the site.
+
+So the tool exports all three. Bid summary, takeoff worksheet, haul plan. Each one prints as a PDF, saves as a plan sheet, and comes out as a CSV. The squares CSV carries the center of each square in the job's own coordinates, so it lines up with the plans.
+
+There is also a worksheet on screen with every step in order, from the two files to the trucks. Nothing is rounded before it is added. If you do not believe a number, you can follow it back.
+
+No unit prices are built in. No project files leave your machine.
+
+If you bid or run earthwork and want something like this shaped around how your shop works, send me a message.
+
+[link to the live demo]
+
+## First comment (any of the three)
 
 Code, tests, data sources and the build log: https://github.com/AvaJay1800/ground-truth
 
-It grew out of an earlier project that measured the 2014 Oso landslide from two lidar surveys: [link to the Oso demo]
+Where the Little Dry Creek surveys came from and how they were prepared is in DATA_SOURCES.md in that repo. The tool grew out of an earlier project that measured the 2014 Oso landslide from two lidar surveys: [link to the Oso demo]
 
-## Image
+## Images
 
-Lead image: `docs/img/estimator-westminster.png`, the exported plan sheet for Little Dry Creek.
+**Post 1.** `docs/img/estimator-westminster.png`, the cut and fill sheet for Little Dry Creek.
 
 Alt text: A plan sheet titled "Little Dry Creek, Westminster CO." A gray shaded-relief map of city blocks with a creek corridor running from upper left to lower right. The corridor is colored in bands of blue where the ground was lowered, darkest along the channel and a pond at the lower right, with orange patches of fill along its edges. A pink section line runs from A to B across the valley. The title block reads cut 331,390 cubic yards, fill 78,419 cubic yards, net surplus 252,971 cubic yards, 44.6 acres graded, real USGS lidar 2013 and 2020, as built, not a design.
 
-Second image, if you want a carousel: `docs/img/estimator-sheet.png`, the practice site with a made-up building pad (cut 9,553, fill 10,707 cubic yards). It shows the design-file case. Say in the caption that the pad is simulated.
+**Post 2.** Lead with `docs/img/estimator-practice-haul.png`. Say in the post or the caption that the pad is made up. Second image: `docs/img/estimator-westminster-haul.png`.
+
+Alt text, practice site: A plan sheet titled "Practice site: building pad." A rotated rectangular pad on a hillside, blue on its west half where ground is cut and orange on its east half where it is filled, under a grid of 50 foot squares lettered A to I and numbered 1 to 10. Dozens of black arrows of different thickness sweep from the blue side to the orange side. Dashed boxes at the northeast corner read In 545, In 843, In 313 and In 515. The title block reads moved on site 9,553 cubic yards bank, bring in 2,344 cubic yards bank, average haul 263 feet, and notes that the pad design is made up.
+
+Alt text, Little Dry Creek: The same creek corridor under a grid of 200 foot squares. Short black arrows run from blue cut to orange fill at the west end and around the pond at the east end. A line of boxes down the corridor reads Out 15,992, Out 21,644, Out 22,412 and so on. The title block reads moved on site 87,132 cubic yards bank, haul away 244,258 cubic yards bank, average haul 205 feet, as built, not a design.
+
+**Post 3.** `docs/img/estimator-westminster-takeoff.png`, then a screenshot of the worksheet's "Balance, trucks and cost" table, then `docs/img/estimator-westminster-haul-gate.png`.
+
+Alt text, takeoff: The Little Dry Creek cut and fill map under a grid of 200 foot squares, rows A to J and columns 1 to 14. Each square has its cut written in blue and its fill in orange, in cubic yards.
 
 ## Screen recording, shot list
 
-1. Empty sheet with the headline. Click "Open a real job: Little Dry Creek."
-2. The map appears. Move the pointer down the channel so the readout shows 2013, 2020 and the stake value.
-3. Switch Cut and fill, Existing, As built. The creek visibly moves.
-4. Click "Draw a section line," click one point on each side of the valley, show the chart.
-5. Open "Material, haul and cost," type a unit price, show the total.
-6. Click "Print or save a PDF report," show the first page.
+For post 2, which is the one that moves:
+
+1. Empty sheet. Click "Open the practice site."
+2. Cut and fill appears. Hold a second on 9,553 and 10,707.
+3. Click "Takeoff grid." Numbers land in the squares.
+4. Click "Haul plan." Let the dashes run for three or four seconds.
+5. Click "Worksheet," scroll to step 4, stop on the shrink line and the import.
+6. Back to the plan, "Open a real job: Little Dry Creek," haul plan, place the gate.
 
 ## Before posting
 
-- Publish the estimator (it is on the `estimator` branch and not live yet).
-- Replace the two link placeholders.
-- The opening has no personal line. If the site is close to home, say so in your own words ("ten minutes from my house" or whatever is true); a local detail will carry the post.
-- The post says "about three inches." The measured offset is 0.085 m, which is 3.3 inches.
-- Keep the wording "came out of a creek corridor between 2013 and 2020." The number covers everything that changed inside a hand-drawn area between the two flights. It is not the flood project's contract quantity, and the post should not say it is.
-- Decide whether to name the target audience more narrowly (site contractors, civil estimators, owners' reps).
+- Publish the estimator. It is on the `estimator` branch and not live yet, so the links have nowhere to go.
+- Replace the link placeholders.
+- Read every trade term out loud as if to a superintendent. I checked them against how the tool uses them, not against your experience. Change anything that sounds like software talking.
+- The truck count in post 2 (about 23,600 loads) uses the tool's default tri-axle and a swell of 1.26 for wet mixed earth. Both are settings. If you change either before recording, change the post.
+- Shrink 0.90 is the tool's default for that material and a labeled assumption, not a tested value for either site.
+- Keep "inside the area I outlined" and "not the job's pay quantity" in post 1. The number covers everything that changed inside a hand-drawn area between two flights.
+- A local line would help post 1 if one is true ("ten minutes from my house," or whatever fits).
+- Space the three posts a few days apart. Post 2 has the strongest picture; if you only publish one, publish that one with the provenance paragraph from post 1 folded in.
