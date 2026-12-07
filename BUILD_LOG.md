@@ -2,6 +2,40 @@
 
 Dated notes on what was built, what went wrong, what I learned, and one clip-worthy moment per phase.
 
+## 2026-12-06 — Balance the site
+
+After the haul plan I looked at what the paid takeoff tools offer that this one did not, and asked David which gap to close first. He picked the smallest: tell me how far to move the design so the dirt balances.
+
+**Built**
+
+- `balanceShift` in `cutfill.ts`: the amount to raise or lower the whole design so that cut times shrink equals fill.
+- A "Balance the site" section in the panel: one button, a box to type your own shift, and a table with the design as drawn beside the shifted one.
+- The shift is carried everywhere as a what-if: the title block, all three reports, the worksheet, the summary CSV, and the exported file names.
+- For a level pad it also gives the pad elevation that balances.
+- 8 new tests (86 in the app), including a ramp where the answer has a closed form.
+
+**Problems hit**
+
+- The first version added the shift to the gridded design, which is stored as 32-bit numbers. At an elevation of 6,140 ft those numbers step by about 0.0004 ft, so the shift landed slightly off and the "as drawn" column read 9,552 where the panel had said 9,553 a moment before. One yard, and nobody would lose money on it, but two numbers for the same thing on one screen is how you lose a reader. The shift now goes into the subtraction in full precision.
+- A level difference (design a constant distance from the ground everywhere) returned zero. The search range collapses to a point in that case, and the point is the answer.
+- A balanced site hauls two truckloads, and the report said "about 0.0 working days."
+
+**Learned**
+
+- The search is simple because the problem is one-directional: raise the design and cut can only go down, fill can only go up. No calculus, just halving a range a few dozen times.
+- Rounding the answer to a hundredth of a foot leaves 17 yd³ on the practice pad. The app shows the 17 and says why, which is better than showing a tidy zero for a shift nobody could stake.
+- The paid tools carry the same warning this one does. Trimble's help says a raised pad means redesigning what ties to it.
+
+**Clip-worthy moment**
+
+Practice site, haul plan on. Dashed boxes in the corner add up to 2,344 yards that have to come in by truck. Click "Find the balance." The pad drops 0.49 ft, the boxes disappear, and every arrow on the sheet is dirt that was already on site.
+
+**Assumed**
+
+- Every design elevation moves by the same amount. Tie-in slopes, drainage and utilities are not redesigned.
+- One shrink factor for the whole site, the one for the material selected.
+- Balance means the cut makes the fill. It says nothing about whether the cut is suitable to use as fill.
+
 ## 2026-12-06 — Where the dirt goes: takeoff grid, haul plan, worksheet, three reports
 
 A cut and fill total tells you how much. It does not tell you where it goes. David asked for a map of earth moving across the site, the whole working on screen, and three ways to hand the estimate over, the way a contractor would want to read it.

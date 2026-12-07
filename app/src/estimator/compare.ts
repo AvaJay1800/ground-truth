@@ -10,6 +10,8 @@ export interface CompareSettings {
   subgrade_m: number;
   tolerance_m: number;
   accuracy_m: number;
+  /** A what-if: the whole design surface raised (positive) or lowered (negative) by this much, meters. */
+  raise_m?: number;
 }
 
 export interface Comparison {
@@ -18,6 +20,8 @@ export interface Comparison {
   design: Float32Array;
   diff: Float32Array;
   result: CutFillResult;
+  /** The what-if shift this comparison was made with, meters. Zero is the design as drawn. */
+  raise_m: number;
   /** True when the automatic cell size was limited by the cell budget rather than the data. */
   cellLimited: boolean;
 }
@@ -67,8 +71,11 @@ export function compare(existing: LoadedSurface, design: LoadedSurface, s: Compa
   const ex = rasterize(existing.surface, UNIT_M[existing.hUnit], UNIT_M[existing.vUnit], grid);
   const de = rasterize(design.surface, UNIT_M[design.hUnit], UNIT_M[design.vUnit], grid);
   const { result, diff } = cutFill(ex, de, {
-    cellArea_m2: cell * cell, strip_m: s.strip_m, subgrade_m: s.subgrade_m, tolerance_m: s.tolerance_m, accuracy_m: s.accuracy_m,
+    cellArea_m2: cell * cell, strip_m: s.strip_m, subgrade_m: s.subgrade_m, tolerance_m: s.tolerance_m, accuracy_m: s.accuracy_m, raise_m: s.raise_m,
   });
+  // The quantities above took the shift in full precision. The gridded design is moved afterwards,
+  // for the map, the readout and the section; 32-bit elevations would round the shift a little.
+  if (s.raise_m) for (let i = 0; i < de.length; i++) de[i] += s.raise_m;
   if (result.cells === 0) throw new NoOverlapError(bboxMeters(existing.surface, UNIT_M[existing.hUnit]), bboxMeters(design.surface, UNIT_M[design.hUnit]));
-  return { grid, existing: ex, design: de, diff, result, cellLimited: !s.cell_m && auto.limited };
+  return { grid, existing: ex, design: de, diff, result, raise_m: s.raise_m ?? 0, cellLimited: !s.cell_m && auto.limited };
 }

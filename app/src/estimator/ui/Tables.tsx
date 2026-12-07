@@ -73,7 +73,7 @@ export function BalanceSteps() {
       ['The same earth loose, in the trucks', `${f.v(off)} × ${h.soil.swell.toFixed(2)} swell`, `${f.v(loose)} ${f.vu} loose`],
       ['Truckloads', `${f.v(loose)} ÷ ${(f.u === 'us' ? m3ToYd3(h.load_m3) : h.load_m3).toFixed(1)} ${f.vu} a load, rounded up`, `${h.loads.toLocaleString('en-US')} loads`],
       ['One round trip', `${haulMin.value} min out and ${haulMin.value} min back as entered, slowed for a loaded truck, plus loading and dumping`, `${Math.round(h.cycle_min)} min`],
-      ['Working days', `${h.loads.toLocaleString('en-US')} loads, ${nTrucks.value} trucks, ${hoursPerDay.value} hour days at 50 working minutes an hour${h.loaderBound ? '; the loader is the limit' : ''}`, `${h.days < 1 ? h.days.toFixed(1) : n0(Math.ceil(h.days))} days`],
+      ['Working days', `${h.loads.toLocaleString('en-US')} loads, ${nTrucks.value} trucks, ${hoursPerDay.value} hour days at 50 working minutes an hour${h.loaderBound ? '; the loader is the limit' : ''}`, `${h.days < 0.1 ? 'under 0.1' : h.days < 1 ? h.days.toFixed(1) : n0(Math.ceil(h.days))} days`],
     );
   }
   if (r.strip_m3 > 0) rows.push(['Topsoil stripped first', `${f.area(r.area_m2)} × ${f.len(strip_m.value, 2)} ${f.lu}`, `${f.v(r.strip_m3)} ${f.vu}, not counted as fill`]);

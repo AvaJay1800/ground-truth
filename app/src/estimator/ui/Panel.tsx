@@ -3,8 +3,8 @@ import { useRef, useState } from 'preact/hooks';
 import { SOILS, TRUCKS } from '../../content/haulDefaults';
 import { formatArea, formatLength, formatVolume, mToFt, lengthNumber } from '../../math/units';
 import {
-  currentHaul, exportPng, exportStyleCsv, loadFile, priceFromPerM3, priceToPerM3, removeSurface, reread,
-  setLevelPad, setSurfaceUnits,
+  balanceSite, currentHaul, exportPng, exportStyleCsv, loadFile, priceFromPerM3, priceToPerM3, removeSurface, reread,
+  setLevelPad, setRaise, setSurfaceUnits,
 } from '../actions';
 import { CELL_CHOICES_FT, CELL_CHOICES_M } from '../compare';
 import { ACCEPT } from '../load';
@@ -12,11 +12,12 @@ import { COLUMN_ORDER_LABEL, type ColumnOrder } from '../parse/points';
 import { stake } from '../render';
 import { UNIT_LABEL, UNIT_M, type LinearUnit } from '../surface';
 import {
-  accuracy_m, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks, priceCut,
+  accuracy_m, asDrawn, calculating, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks, priceCut,
   priceExport, priceFill, priceImport, section, sectionMode, sectionStart, soilId, strip_m, subgrade_m, surfaces,
-  designAdjective, designWord, gate, gateMode, layer, movePlan, sample, sampleWords, squareChoice, squareSizes, takeoffData, tolerance_m, truckId, units, view,
+  designAdjective, designWord, gate, gateMode, layer, movePlan, sample, sampleWords, raiseSolved, raiseWords, squareChoice, squareSizes, takeoffData, tolerance_m, truckId, units, view,
   type ReportStyle, type Slot,
 } from '../state';
+import type { Balance } from '../../math/haul';
 import { SectionChart } from './SectionChart';
 
 const FT = 0.3048006096;
@@ -135,6 +136,55 @@ function Settings() {
           </select>
           <span class="hint">Both surfaces are sampled on one grid and the difference is summed cell by cell. Smaller cells follow slopes more closely and take longer.{c?.cellLimited ? ' The automatic size was limited to keep the grid under 2.5 million cells.' : ''}</span>
         </label>
+      </div>
+    </details>
+  );
+}
+
+/** What is left to haul once the cut has made what fill it can. */
+function haulWords(b: Balance, u: 'us' | 'metric'): string {
+  const v = (m3: number) => `${formatVolume(m3, u).value} ${formatVolume(1, u).unit}`;
+  if (formatVolume(b.surplus_bank_m3, u).value !== '0') return `${v(b.surplus_bank_m3)} to haul away`;
+  if (formatVolume(b.borrow_bank_m3, u).value !== '0') return `${v(b.borrow_bank_m3)} to bring in`;
+  return 'nothing to haul';
+}
+
+/** A what-if: move the whole design up or down until the cut makes the fill. */
+function BalanceFold() {
+  const c = comparison.value, h = currentHaul(), u = units.value, d = surfaces.design.value, drawn = asDrawn.value;
+  // The as-built example has no design to move.
+  if (!c || !h || !d || sample.value === 'westminster') return null;
+  const lu = u === 'us' ? 'ft' : 'm';
+  const v = (m3: number) => formatVolume(m3, u).value;
+  const shown = u === 'us' ? mToFt(c.raise_m) : c.raise_m;
+  const padAt = d.format === 'Flat' ? d.surface.zMin * UNIT_M[d.vUnit] + c.raise_m : null;
+  return (
+    <details class="fold">
+      <summary>Balance the site<span>{raiseWords.value ? `What-if: design ${raiseWords.value}, ${haulWords(h.balance, u)}` : `As drawn: ${haulWords(h.balance, u)}`}</span></summary>
+      <div class="fold-body">
+        <p class="hint">How far would the whole design have to rise or drop for the cut to make the fill? Worked out after compaction, with the shrink of the material you picked ({h.soil.shrink.toFixed(2)}).</p>
+        <div class="row">
+          <button type="button" class="btn primary" onClick={balanceSite} disabled={calculating.value}>Find the balance</button>
+          {c.raise_m !== 0 && <button type="button" class="link" onClick={() => setRaise(0)}>Back to the design as drawn</button>}
+        </div>
+        <label class="field">Or set it yourself: raise (+) or lower (−) the design ({lu})
+          <input type="number" step={u === 'us' ? 0.05 : 0.01} value={Number(shown.toFixed(3))} onChange={(e) => { const x = Number((e.target as HTMLInputElement).value); setRaise((Number.isFinite(x) ? x : 0) * (u === 'us' ? FT : 1)); }} />
+        </label>
+        {drawn && (
+          <table class="facts versus">
+            <thead><tr><th></th><th>As drawn</th><th>{c.raise_m > 0 ? 'Raised' : 'Lowered'} {lengthNumber(Math.abs(c.raise_m), u, u === 'us' ? 2 : 3)} {lu}</th></tr></thead>
+            <tbody>
+              <tr><th>Cut, bank {formatVolume(1, u).unit}</th><td>{v(drawn.cut_m3)}</td><td>{v(c.result.cut_m3)}</td></tr>
+              <tr><th>Fill, {formatVolume(1, u).unit}</th><td>{v(drawn.fill_m3)}</td><td>{v(c.result.fill_m3)}</td></tr>
+              <tr><th>Haul away, bank</th><td>{v(drawn.balance.surplus_bank_m3)}</td><td>{v(h.balance.surplus_bank_m3)}</td></tr>
+              <tr><th>Bring in, bank</th><td>{v(drawn.balance.borrow_bank_m3)}</td><td>{v(h.balance.borrow_bank_m3)}</td></tr>
+            </tbody>
+          </table>
+        )}
+        {c.raise_m !== 0 && raiseSolved.value && haulWords(h.balance, u) !== 'nothing to haul' && <p class="hint">Design elevations move in steps of {u === 'us' ? '0.01 ft' : '1 mm'}, so the nearest step can leave a little to haul.</p>}
+        {padAt !== null && c.raise_m !== 0 && <p class="note">That puts the level pad at elevation {lengthNumber(padAt, u, 2)} {lu}.</p>}
+        {c.raise_m !== 0 && <p class="note sample">Everything on this page now describes the shifted design, and the sheet, the reports and the exports say so.</p>}
+        <p class="note">This moves every design elevation by the same amount. Slopes that tie into existing ground, drainage and utilities would all have to be redesigned to match, so it is a number to take to the engineer, not one to build from.</p>
       </div>
     </details>
   );
@@ -279,7 +329,7 @@ function HaulCostFold() {
   const v = (m3: number) => `${formatVolume(m3, u).value} ${formatVolume(1, u).unit}`;
   const money = (x: number) => x.toLocaleString('en-US', { maximumFractionDigits: 0 });
   const exporting = h.balance.surplus_bank_m3 > 0;
-  const summary = h.loads ? `${h.loads.toLocaleString('en-US')} truckloads, ${h.days < 1 ? h.days.toFixed(1) : Math.ceil(h.days)} working days${h.cost ? `, ${money(h.cost.total)} total` : ''}` : 'balanced on site';
+  const summary = h.loads ? `${h.loads.toLocaleString('en-US')} truckloads, ${h.days < 0.1 ? 'under 0.1' : h.days < 1 ? h.days.toFixed(1) : Math.ceil(h.days)} working days${h.cost ? `, ${money(h.cost.total)} total` : ''}` : 'balanced on site';
   return (
     <details class="fold">
       <summary>Material, haul and cost<span>{summary}</span></summary>
@@ -350,6 +400,7 @@ export function Panel({ onPrint }: { onPrint(style: ReportStyle): void }) {
       {!c && compareError.value && surfaces.existing.value && surfaces.design.value && <p class="error" role="alert">{compareError.value}</p>}
       <Quantities />
       {c && <Settings />}
+      <BalanceFold />
       <SectionTool />
       <MovementFold />
       <HaulCostFold />

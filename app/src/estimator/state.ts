@@ -1,7 +1,9 @@
 import { computed, signal } from '@preact/signals';
 import { SOILS } from '../content/haulDefaults';
-import type { UnitSystem } from '../math/units';
+import { balance, type Balance } from '../math/haul';
+import { lengthNumber, type UnitSystem } from '../math/units';
 import type { Comparison } from './compare';
+import { quantitiesAt } from './cutfill';
 import type { LoadedSurface } from './load';
 import { planMoves, type MovePlan } from './movement';
 import { autoSquare, comparedExtent, squareChoices, takeoff, type Takeoff } from './takeoff';
@@ -50,6 +52,13 @@ export const cellChoice = signal<number | null>(null);
 export const strip_m = signal(0);
 export const subgrade_m = signal(0);
 export const tolerance_m = signal(0);
+/** A what-if: the whole design raised (positive) or lowered (negative) from the file. Zero is the design as drawn. */
+export const raise_m = signal(0);
+/** The settings "Find the balance" last solved for, or null when the shift was typed or those settings have changed. */
+export const raiseSolvedFor = signal<string | null>(null);
+const solveKey = () => [raise_m.value, soilId.value, strip_m.value, subgrade_m.value, tolerance_m.value, cellChoice.value].join('|');
+export const markSolved = (): void => { raiseSolvedFor.value = solveKey(); };
+export const raiseSolved = computed(() => raiseSolvedFor.value !== null && raiseSolvedFor.value === solveKey());
 export const accuracy_m = signal(0.03048006096);   // 0.1 ft, a typical drone or RTK survey figure; the user sets it
 
 export const comparison = signal<Comparison | null>(null);
@@ -105,6 +114,21 @@ export const movePlan = computed<MovePlan | null>(() => {
   if (!c || !t) return null;
   const soil = SOILS.find((x) => x.id === soilId.value) ?? SOILS[0];
   return planMoves(t, c.grid.cell, soil.shrink, gate.value);
+});
+
+/** With a what-if shift on, the quantities for the design as it is in the file, for a side-by-side. */
+export const asDrawn = computed<null | { cut_m3: number; fill_m3: number; balance: Balance }>(() => {
+  const c = comparison.value;
+  if (!c || !c.raise_m) return null;
+  const soil = SOILS.find((x) => x.id === soilId.value) ?? SOILS[0];
+  const q = quantitiesAt(c.diff, c.grid.cell * c.grid.cell, tolerance_m.value, -c.raise_m);
+  return { ...q, balance: balance(q.cut_m3, q.fill_m3, soil.shrink) };
+});
+/** "raised 0.42 ft" or "lowered 0.13 m", or null for the design as drawn. */
+export const raiseWords = computed<string | null>(() => {
+  const r = comparison.value?.raise_m ?? 0;
+  if (!r) return null;
+  return `${r > 0 ? 'raised' : 'lowered'} ${lengthNumber(Math.abs(r), units.value, units.value === 'us' ? 2 : 3)} ${units.value === 'us' ? 'ft' : 'm'}`;
 });
 
 export const ready = computed(() => !!surfaces.existing.value && !!surfaces.design.value);

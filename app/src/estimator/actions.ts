@@ -1,7 +1,9 @@
 // Everything the interface can ask for: load a file, change a setting, recalculate, export.
 import { effect } from '@preact/signals';
-import { formatArea, formatLength, formatVolume, m3ToYd3, mToFt } from '../math/units';
+import { SOILS } from '../content/haulDefaults';
+import { formatArea, formatLength, formatVolume, ftToM, m3ToYd3, mToFt } from '../math/units';
 import { compare, NoOverlapError } from './compare';
+import { balanceShift } from './cutfill';
 import { haulCost } from './haulCost';
 import { flatSurface, loadSurface, loadSurfaceText, type LoadedSurface } from './load';
 import type { ColumnOrder } from './parse/points';
@@ -9,7 +11,7 @@ import { UNIT_M, UNIT_WORD, type LinearUnit } from './surface';
 import {
   accuracy_m, calculating, cellChoice, compareError, comparison, haulMin, hoursPerDay, loadError, loading, nTrucks,
   priceCut, priceExport, priceFill, priceImport, projectName, section, sectionMode, sectionStart, sheetImage, soilId,
-  gate, gateMode, movePlan, sample, strip_m, subgrade_m, surfaces, takeoffData, tolerance_m, truckId, units, type ReportStyle, type Slot,
+  gate, gateMode, markSolved, movePlan, raise_m, raiseSolvedFor, raiseWords, sample, strip_m, subgrade_m, surfaces, takeoffData, tolerance_m, truckId, units, type ReportStyle, type Slot,
 } from './state';
 
 function adopt(slot: Slot, s: LoadedSurface) {
@@ -19,6 +21,8 @@ function adopt(slot: Slot, s: LoadedSurface) {
   surfaces[slot].value = s;
   section.value = null; sectionMode.value = 'off'; sectionStart.value = null;
   gate.value = null; gateMode.value = false;
+  // A what-if shift belongs to the design it was worked out for.
+  raise_m.value = 0; raiseSolvedFor.value = null;
 }
 
 export async function loadBuffer(slot: Slot, name: string, buffer: ArrayBuffer): Promise<void> {
@@ -97,7 +101,7 @@ export async function loadWestminster(): Promise<void> {
 }
 
 export function removeSurface(slot: Slot): void {
-  surfaces[slot].value = null; loadError[slot].value = null; comparison.value = null; compareError.value = null;
+  surfaces[slot].value = null; loadError[slot].value = null; comparison.value = null; compareError.value = null; raise_m.value = 0; raiseSolvedFor.value = null;
   leaveSample();
 }
 
@@ -129,7 +133,7 @@ let timer: number | undefined;
 export function startAutoCompare(): () => void {
   return effect(() => {
     const e = surfaces.existing.value, d = surfaces.design.value;
-    const s = { cell_m: cellChoice.value, strip_m: strip_m.value, subgrade_m: subgrade_m.value, tolerance_m: tolerance_m.value, accuracy_m: accuracy_m.value };
+    const s = { cell_m: cellChoice.value, strip_m: strip_m.value, subgrade_m: subgrade_m.value, tolerance_m: tolerance_m.value, accuracy_m: accuracy_m.value, raise_m: raise_m.value };
     const imperial = units.value === 'us';
     window.clearTimeout(timer);
     if (!e || !d) { comparison.value = null; compareError.value = null; return; }
@@ -152,6 +156,25 @@ export function startAutoCompare(): () => void {
   });
 }
 
+/** The smallest step a design elevation is quoted to: a hundredth of a foot, or a millimeter. */
+const raiseStep = () => (units.value === 'us' ? ftToM(0.01) : 0.001);
+
+/** Set the what-if shift by hand, in meters. */
+export function setRaise(m: number, solved = false): void {
+  raise_m.value = Number.isFinite(m) ? Math.round(m / raiseStep()) * raiseStep() || 0 : 0;
+  if (solved) markSolved(); else raiseSolvedFor.value = null;
+}
+
+/** Raise or lower the whole design until the cut makes the fill after compaction. */
+export function balanceSite(): void {
+  const c = comparison.value;
+  if (!c) return;
+  const soil = SOILS.find((x) => x.id === soilId.value) ?? SOILS[0];
+  // The grid already includes any shift in force, so the answer is added to it.
+  const more = balanceShift(c.diff, tolerance_m.value, soil.shrink);
+  if (more !== null) setRaise(c.raise_m + more, true);
+}
+
 export function currentHaul() {
   const c = comparison.value;
   if (!c) return null;
@@ -169,7 +192,9 @@ function download(name: string, blob: Blob): void {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-const slug = () => (projectName.value || 'earthwork-estimate').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'earthwork-estimate';
+const baseSlug = () => (projectName.value || 'earthwork-estimate').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'earthwork-estimate';
+// A file made with the design shifted says so in its name.
+const slug = () => `${baseSlug()}${comparison.value?.raise_m ? '-what-if' : ''}`;
 
 export function exportCsv(): void {
   const c = comparison.value, e = surfaces.existing.value, d = surfaces.design.value;
@@ -181,6 +206,7 @@ export function exportCsv(): void {
     ['Existing ground', e.fileName, e.detail],
     [sample.value === 'westminster' ? 'As-built surface' : 'Design surface', d.fileName, d.detail],
     ['Grid cell', l(c.grid.cell).value, l(c.grid.cell).unit],
+    ...(raiseWords.value ? [['What-if', `Design ${raiseWords.value} from the file`, 'All quantities below are for the shifted design'] as [string, string, string]] : []),
     ['Graded area', a(r.area_m2).value, a(r.area_m2).unit],
     ['Cut (bank)', v(r.cut_m3).value, v(r.cut_m3).unit],
     ['Fill (bank)', v(r.fill_m3).value, v(r.fill_m3).unit],

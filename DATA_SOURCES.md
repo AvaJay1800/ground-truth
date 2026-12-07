@@ -107,6 +107,8 @@ Nothing here is a new data source. Both are calculated in the browser from the s
 | Earth leaving or arriving | Whatever the site cannot use or supply itself. The total equals the balance in the panel. | Tested against the balance calculation. Which squares export is the solver's choice and is one of many plans with the same on-site haul. |
 | Site gate | A point the user places. Off-site moves are measured to it. | The gate only breaks ties. It carries a small weight (0.001 of a real distance) so it never pulls cut across the site that a nearer fill could use. No gate, no off-site distance: none is assumed. |
 
+| Balance the site | The shift s, added to every design elevation, at which cut × shrink = fill. Raising the design can only reduce cut and add fill, so the answer is found by halving the range between all cut and all fill (`balanceShift` in `app/src/estimator/cutfill.ts`). The result is rounded to 0.01 ft or 1 mm before it is applied, so a few yards can be left over; the app shows them. | Tested against the closed form on a ramp. **A what-if, not a design.** A uniform shift ignores everything a real regrade would change: slopes that tie into existing ground, drainage, utilities, building floor elevations. Uses the one shrink factor of the selected material. Not offered for the as-built example, which has no design to move. |
+
 For Little Dry Creek the plan reads: 70 squares of 200 ft, 87,132 yd³ reused on site (26,041 within squares, 61,091 between), average haul 205 ft, longest move 421 ft, 244,258 yd³ bank to haul away. These describe the two lidar surveys, not how the contractor moved the earth. No record of the real haul was used.
 
 ## Where the files come from

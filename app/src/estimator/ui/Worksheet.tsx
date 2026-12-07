@@ -4,7 +4,7 @@ import { formatArea, formatVolume, lengthNumber } from '../../math/units';
 import { exportMovesCsv, exportSquaresCsv } from '../actions';
 import { UNIT_WORD } from '../surface';
 import {
-  accuracy_m, comparison, designAdjective, designWord, layer, movePlan, projectName, sampleWords, strip_m, subgrade_m, surfaces,
+  accuracy_m, comparison, designAdjective, designWord, layer, movePlan, projectName, raiseWords, sampleWords, strip_m, subgrade_m, surfaces,
   takeoffData, tolerance_m, units, view,
 } from '../state';
 import { BalanceSteps, BandsTable, HaulFacts, MovesTable, SquaresMatrix } from './Tables';
@@ -30,6 +30,7 @@ export function Worksheet() {
           <button type="button" class="btn" onClick={() => (view.value = 'plan')}>Back to the plan</button>
         </header>
         {sampleWords.value && <p class="ws-flag">{sampleWords.value.report}</p>}
+        {raiseWords.value && <p class="ws-flag">What-if: the design surface is {raiseWords.value} from the file, the same amount everywhere. Every number below is for the shifted surface.</p>}
 
         <h2><span class="n">1</span>What was compared</h2>
         <table class="ws">
@@ -48,6 +49,7 @@ export function Worksheet() {
         <h2><span class="n">3</span>Adjustments and the plus-or-minus</h2>
         <table class="ws">
           <tbody>
+            <tr><th>What-if shift</th><td>{raiseWords.value ? `The whole design ${raiseWords.value} from the file.` : 'None. The design is as it is in the file.'}</td></tr>
             <tr><th>Topsoil strip</th><td>{strip_m.value > 0 ? `${l(strip_m.value)} taken off the existing ground over the whole compared area before cut and fill are measured: ${v(r.strip_m3)}.` : 'None.'}</td></tr>
             <tr><th>Pavement or slab section</th><td>{subgrade_m.value > 0 ? `Earthwork stops ${l(subgrade_m.value)} below the ${designAdjective.value} surface.` : `None. The ${designAdjective.value} surface is the earthwork target.`}</td></tr>
             <tr><th>Ignored as on grade</th><td>{tolerance_m.value > 0 ? `Differences under ${l(tolerance_m.value)}.` : 'Nothing. Every difference is counted.'}</td></tr>

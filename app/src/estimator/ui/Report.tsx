@@ -8,7 +8,7 @@ import { currentHaul } from '../actions';
 import { stake } from '../render';
 import { UNIT_WORD } from '../surface';
 import {
-  accuracy_m, comparison, designAdjective, designWord, gate, hoursPerDay, movePlan, nTrucks, projectName, sampleWords, section, strip_m,
+  accuracy_m, comparison, designAdjective, designWord, gate, hoursPerDay, movePlan, nTrucks, projectName, raiseWords, sampleWords, section, strip_m,
   subgrade_m, surfaces, takeoffData, tolerance_m, units, type ReportStyle,
 } from '../state';
 import { SectionChart } from './SectionChart';
@@ -42,6 +42,7 @@ export function Report({ image, style = 'bid' }: { image: string | null; style?:
       <table class="plain">
         <tbody>
           <tr><th>Method</th><td>Both surfaces sampled on one {l(c.grid.cell)} grid ({c.result.cells.toLocaleString('en-US')} cells compared). Difference is {designWord.value.toLowerCase()} minus existing, summed cell by cell.</td></tr>
+          {raiseWords.value && <tr><th>What-if shift</th><td>Design {raiseWords.value} from the file, the same amount everywhere</td></tr>}
           <tr><th>Topsoil strip</th><td>{strip_m.value > 0 ? `${l(strip_m.value)} over the graded area` : 'None'}</td></tr>
           <tr><th>Pavement or slab section</th><td>{subgrade_m.value > 0 ? `${l(subgrade_m.value)} below the ${designAdjective.value} surface` : `None: the ${designAdjective.value} surface is the earthwork target`}</td></tr>
           <tr><th>Surface accuracy</th><td>{l(accuracy_m.value)}, applied to every counted cell for the ± range</td></tr>
@@ -57,6 +58,7 @@ export function Report({ image, style = 'bid' }: { image: string | null; style?:
         <h1>{projectName.value || 'Untitled estimate'}</h1>
         <p>{new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}. Prepared with Ground Truth Estimator.</p>
         {sampleWords.value && <p class="flagline">{sampleWords.value.report}</p>}
+        {raiseWords.value && <p class="flagline">What-if: the design surface is {raiseWords.value} from the file, the same amount everywhere. Every quantity in this report is for the shifted surface, not the design as drawn.</p>}
       </header>
       <table class="headline">
         <tbody>
@@ -82,7 +84,7 @@ export function Report({ image, style = 'bid' }: { image: string | null; style?:
                   <tr><th>Reused on site</th><td>{v(h.balance.reuse_bank_m3)} bank</td></tr>
                   {h.balance.surplus_bank_m3 > 0 && <tr><th>Haul away</th><td>{v(h.balance.surplus_bank_m3)} bank, {v(h.exportLoose_m3)} loose</td></tr>}
                   {h.balance.borrow_bank_m3 > 0 && <tr><th>Import</th><td>{v(h.balance.borrow_bank_m3)} bank, {v(h.importLoose_m3)} loose</td></tr>}
-                  <tr><th>Trucking</th><td>{h.loads.toLocaleString('en-US')} loads in a {h.truck.label.toLowerCase()}, {Math.round(h.cycle_min)} minute round trip, {nTrucks.value} trucks, {hoursPerDay.value} hour days: about {h.days < 1 ? h.days.toFixed(1) : Math.ceil(h.days)} working days.</td></tr>
+                  <tr><th>Trucking</th><td>{h.loads.toLocaleString('en-US')} loads in a {h.truck.label.toLowerCase()}, {Math.round(h.cycle_min)} minute round trip, {nTrucks.value} trucks, {hoursPerDay.value} hour days: about {h.days < 0.1 ? 'under 0.1' : h.days < 1 ? h.days.toFixed(1) : Math.ceil(h.days)} working days.</td></tr>
                   {h.cost && <tr><th>Cost from entered unit prices</th><td>{money(h.cost.total)} (excavate {money(h.cost.cut)}, place {money(h.cost.fill)}{h.cost.export > 0 ? `, haul away ${money(h.cost.export)}` : ''}{h.cost.import > 0 ? `, import ${money(h.cost.import)}` : ''})</td></tr>}
                 </tbody>
               </table>

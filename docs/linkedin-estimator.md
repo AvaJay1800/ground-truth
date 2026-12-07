@@ -72,6 +72,8 @@ Cut 9,553 yards. Fill 10,707. On paper the site is 1,155 yards short.
 
 It is short by more than that. Bank yards shrink when you compact them. At a shrink of 0.90, that fill takes 11,897 bank yards to build, so the import is 2,344 yards. Twice what the raw numbers say. Shrink is a setting, by material, and the tool shows the arithmetic line by line so you can check it.
 
+So I added a button for the question that comes next: how far would the pad have to move to balance? Lower it 0.49 ft and the import is gone. That is a number to take to the engineer, not one to build from, because everything tied to the pad moves with it.
+
 Then the part I wanted to see. The tool cuts the site into 50 ft squares, lettered and numbered like a takeoff grid. Each square uses its own cut first. What is left over gets paired, cut squares to fill squares, for the least total haul: yards times distance, added up across the site.
 
 The picture is the result. Blue is cut, orange is fill, and every arrow is dirt moving from one square to another. Thicker arrows carry more. On screen, dashes travel along them in the direction of the haul. Average haul on this pad: 263 ft.
@@ -116,7 +118,7 @@ Where the Little Dry Creek surveys came from and how they were prepared is in DA
 
 Alt text: A plan sheet titled "Little Dry Creek, Westminster CO." A gray shaded-relief map of city blocks with a creek corridor running from upper left to lower right. The corridor is colored in bands of blue where the ground was lowered, darkest along the channel and a pond at the lower right, with orange patches of fill along its edges. A pink section line runs from A to B across the valley. The title block reads cut 331,390 cubic yards, fill 78,419 cubic yards, net surplus 252,971 cubic yards, 44.6 acres graded, real USGS lidar 2013 and 2020, as built, not a design.
 
-**Post 2.** Lead with `docs/img/estimator-practice-haul.png`. Say in the post or the caption that the pad is made up. Second image: `docs/img/estimator-westminster-haul.png`.
+**Post 2.** Lead with `docs/img/estimator-practice-haul.png`. Say in the post or the caption that the pad is made up. Second image: `docs/img/estimator-practice-balanced.png`, the same pad lowered 0.49 ft with the import gone. Third: `docs/img/estimator-westminster-haul.png`.
 
 Alt text, practice site: A plan sheet titled "Practice site: building pad." A rotated rectangular pad on a hillside, blue on its west half where ground is cut and orange on its east half where it is filled, under a grid of 50 foot squares lettered A to I and numbered 1 to 10. Dozens of black arrows of different thickness sweep from the blue side to the orange side. Dashed boxes at the northeast corner read In 545, In 843, In 313 and In 515. The title block reads moved on site 9,553 cubic yards bank, bring in 2,344 cubic yards bank, average haul 263 feet, and notes that the pad design is made up.
 

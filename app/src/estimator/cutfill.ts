@@ -15,6 +15,8 @@ export interface CutFillOptions {
   tolerance_m?: number;
   /** Vertical accuracy of the surfaces, used for the plus-or-minus range, meters. */
   accuracy_m?: number;
+  /** A what-if: the whole design raised (positive) or lowered (negative) by this much, meters. */
+  raise_m?: number;
 }
 
 export interface CutFillResult {
@@ -42,12 +44,12 @@ export interface CutFillResult {
 export function cutFill(existing: Float32Array, design: Float32Array, o: CutFillOptions): { result: CutFillResult; diff: Float32Array } {
   const n = existing.length;
   const diff = new Float32Array(n);
-  const strip = o.strip_m ?? 0, sub = o.subgrade_m ?? 0, tol = o.tolerance_m ?? 0, acc = o.accuracy_m ?? 0;
+  const strip = o.strip_m ?? 0, sub = o.subgrade_m ?? 0, tol = o.tolerance_m ?? 0, acc = o.accuracy_m ?? 0, raise = o.raise_m ?? 0;
   let cut = 0, fill = 0, cutCells = 0, fillCells = 0, cells = 0, maxCut = 0, maxFill = 0;
   for (let i = 0; i < n; i++) {
     const e = existing[i], d = design[i];
     if (e !== e || d !== d) { diff[i] = NaN; continue; }
-    const dz = (d - sub) - (e - strip);
+    const dz = (d + raise - sub) - (e - strip);
     diff[i] = dz;
     cells++;
     if (dz < -tol) { cut -= dz; cutCells++; if (-dz > maxCut) maxCut = -dz; }
@@ -97,4 +99,44 @@ export function niceStep(value: number): number {
   const p = Math.pow(10, Math.floor(Math.log10(value)));
   const f = value / p;
   return (f >= 5 ? 5 : f >= 2 ? 2 : 1) * p;
+}
+
+/** Cut and fill (bank volume) if every difference in the grid were moved by `shift_m`. */
+export function quantitiesAt(diff: Float32Array, cellArea_m2: number, tolerance_m: number, shift_m: number): { cut_m3: number; fill_m3: number } {
+  let cut = 0, fill = 0;
+  for (let i = 0; i < diff.length; i++) {
+    const dz = diff[i] + shift_m;
+    if (dz !== dz) continue;
+    if (dz < -tolerance_m) cut -= dz; else if (dz > tolerance_m) fill += dz;
+  }
+  return { cut_m3: cut * cellArea_m2, fill_m3: fill * cellArea_m2 };
+}
+
+/**
+ * How far the whole design surface would have to rise (positive) or drop (negative) for the
+ * cut to make the fill exactly: cut x shrink = fill. Raising the design can only reduce cut and
+ * add fill, so the answer is found by halving the range between "all cut" and "all fill".
+ * Returns null when the grid has no compared cells.
+ */
+export function balanceShift(diff: Float32Array, tolerance_m: number, shrink: number): number | null {
+  // Keep only the compared cells, and find the deepest cut and fill to bound the search.
+  let n = 0, lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < diff.length; i++) { const d = diff[i]; if (d === d) { n++; if (d < lo) lo = d; if (d > hi) hi = d; } }
+  if (n === 0) return null;
+  const dz = new Float32Array(n);
+  for (let i = 0, j = 0; i < diff.length; i++) { const d = diff[i]; if (d === d) dz[j++] = d; }
+  // Cut that is left over after making the fill, per unit of cell area. Falls as the design rises.
+  const spare = (s: number): number => {
+    let cut = 0, fill = 0;
+    for (let i = 0; i < n; i++) { const d = dz[i] + s; if (d < -tolerance_m) cut -= d; else if (d > tolerance_m) fill += d; }
+    return cut * shrink - fill;
+  };
+  // At a = -hi nothing is fill; at b = -lo nothing is cut.
+  let a = -hi, b = -lo;
+  for (let k = 0; k < 60 && b - a > 1e-6; k++) {
+    const m = (a + b) / 2;
+    if (spare(m) > 0) a = m; else b = m;
+  }
+  // A level difference has one answer, the shift that puts everything on grade. `|| 0` turns -0 into 0.
+  return (a + b) / 2 || 0;
 }

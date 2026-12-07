@@ -9,7 +9,7 @@ import { classing, renderLayer, stake, type Classing } from '../render';
 import { UNIT_M } from '../surface';
 import {
   calculating, comparison, compareError, gate, gateMode, hover, layer, movePlan, projectName, section, sectionMode, sectionStart, sheetImage,
-  designAdjective, designWord, sampleWords, surfaces, takeoffData, tolerance_m, units, view as screenView, type Layer, type ReportStyle,
+  designAdjective, designWord, raiseWords, sampleWords, surfaces, takeoffData, tolerance_m, units, view as screenView, type Layer, type ReportStyle,
 } from '../state';
 
 const FLAG = '#d6156f';
@@ -318,6 +318,7 @@ function TitleBlock({ c }: { c: Comparison }) {
         <svg class="north" viewBox="0 0 24 30" width="22" height="28" aria-label="North is up"><path d="M12 2l6 18-6-4-6 4z" fill="currentColor" /><text x="12" y="29" text-anchor="middle" font-size="8" font-weight="600" fill="currentColor">N</text></svg>
       </div>
       {sampleWords.value && <p class="tb-note">{sampleWords.value.short}</p>}
+      {raiseWords.value && <p class="tb-note">What-if: design {raiseWords.value} from the file.</p>}
     </div>
   );
 }
@@ -406,7 +407,8 @@ function composeSheet(c: Comparison, sheet: Layer, width: number): HTMLCanvasEle
   const label = (text: string, x: number, y: number) => { g.fillStyle = graphite; g.font = `500 ${20 * s}px Barlow, sans-serif`; g.fillText(text, x, y); };
   const fitText = (text: string, x: number, y: number, max: number, font: string) => { g.font = font; let out = text; while (out.length > 4 && g.measureText(out).width > max) out = `${out.slice(0, -2).trimEnd()}…`; g.fillText(out, x, y); };
   // Left: project
-  label(sheet === 'takeoff' ? 'Earthwork takeoff' : sheet === 'haul' ? 'Earthwork haul plan' : 'Earthwork estimate', cols[0] + 28 * s, ty + 46 * s);
+  // A what-if shift goes on the top line, where it cannot crowd out the note that says what is real.
+  label(`${sheet === 'takeoff' ? 'Earthwork takeoff' : sheet === 'haul' ? 'Earthwork haul plan' : 'Earthwork estimate'}${raiseWords.value ? `. What-if: design ${raiseWords.value} from the file` : ''}`, cols[0] + 28 * s, ty + 46 * s);
   g.fillStyle = ink; fitText(projectName.value || 'Untitled estimate', cols[0] + 28 * s, ty + 112 * s, cols[1] - cols[0] - 56 * s, `600 ${58 * s}px "Barlow Condensed", Barlow, sans-serif`);
   g.fillStyle = graphite; fitText(`${formatArea(r.area_m2, u).value} ${formatArea(r.area_m2, u).unit} graded${sampleWords.value ? `. ${sampleWords.value.short}` : ''}`, cols[0] + 28 * s, ty + 162 * s, cols[1] - cols[0] - 56 * s, `500 ${20 * s}px Barlow, sans-serif`);
   label('Ground Truth Estimator', cols[0] + 28 * s, ty + 214 * s);
