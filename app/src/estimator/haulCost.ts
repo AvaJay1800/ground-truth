@@ -11,7 +11,7 @@ export interface HaulInputs {
   haulMin: number;
   nTrucks: number;
   hoursPerDay: number;
-  /** Unit prices per cubic meter of bank volume; null means not given. */
+  /** Unit prices in dollars per cubic meter; null means not given. */
   priceCut: number | null;
   priceFill: number | null;
   priceExport: number | null;
@@ -43,6 +43,9 @@ export interface HaulCost {
   /** Null until at least one price is entered. */
   cost: null | { cut: number; rock: number; fill: number; export: number; import: number; overhaul: number; total: number };
 }
+
+/** A cost as it is shown everywhere: whole dollars. Prices are entered in dollars and nothing is converted. */
+export const dollars = (x: number): string => `$${Math.round(x).toLocaleString('en-US')}`;
 
 const LOAD_MIN: Record<string, number> = { adt: 5, highway: 2.5 };
 

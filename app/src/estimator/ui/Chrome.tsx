@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatArea, formatVolume, lengthNumber } from '../../math/units';
 import { currentHaul, exportPng, exportStyleCsv, loadSample, loadWestminster, pickTool } from '../actions';
+import { dollars } from '../haulCost';
 import { stake } from '../render';
 import {
   comparison, movePlan, overex_m, raiseWords, respread_m, rockDepth_m, sample, section, strip_m, subgrade_m, surfaces, tool, units, view,
@@ -27,7 +28,7 @@ function status(id: ToolId): string {
     case 'balance': return sample.value === 'westminster' ? 'no design' : raiseWords.value ?? 'as drawn';
     case 'haul': return movePlan.value ? `average ${len(movePlan.value.avgHaul_m, 0)}` : '';
     case 'trucks': return h ? (h.loads ? `${h.loads.toLocaleString('en-US')} loads` : 'balanced') : '';
-    case 'price': return h?.cost ? h.cost.total.toLocaleString('en-US', { maximumFractionDigits: 0 }) : 'no prices yet';
+    case 'price': return h?.cost ? dollars(h.cost.total) : 'no prices yet';
     case 'compare': return 'slide to compare';
     case 'section': return section.value ? 'line drawn' : '';
   }
@@ -73,7 +74,7 @@ export function Totals() {
       {h && <div class="t" title={bank}><span class="k">Haul away</span><span class="v">{v(h.balance.surplus_bank_m3).value}</span><span class="u">{vu} bank</span></div>}
       {h && <div class="t" title={bank}><span class="k">Bring in</span><span class="v">{v(h.balance.borrow_bank_m3).value}</span><span class="u">{vu} bank</span></div>}
       {h && <div class="t"><span class="k">Truckloads</span><span class="v">{h.loads.toLocaleString('en-US')}</span><span class="u">{h.loads ? `${h.days < 0.1 ? 'under 0.1' : h.days < 1 ? h.days.toFixed(1) : Math.ceil(h.days)} working days` : 'balanced on site'}</span></div>}
-      {h?.cost && <div class="t"><span class="k">Cost</span><span class="v">{h.cost.total.toLocaleString('en-US', { maximumFractionDigits: 0 })}</span><span class="u">from your unit prices</span></div>}
+      {h?.cost && <div class="t"><span class="k">Cost</span><span class="v">{dollars(h.cost.total)}</span><span class="u">from your unit prices</span></div>}
       <div class="t quiet"><span class="k">Graded area</span><span class="v">{area.value}</span><span class="u">{area.unit}</span></div>
       <div class="t quiet"><span class="k">Deepest cut and fill</span><span class="v">{stake(-r.max_cut_m, u)} / {stake(r.max_fill_m, u)}</span><span class="u">{lu}</span></div>
       <button type="button" class="link how" onClick={() => (view.value = view.value === 'worksheet' ? 'plan' : 'worksheet')}>{view.value === 'worksheet' ? 'Back to the plan' : 'How these were worked out'}</button>

@@ -5,6 +5,7 @@
 //   haul     for whoever moves the dirt: which squares feed which, how far, what leaves
 import { formatArea, formatVolume, lengthNumber } from '../../math/units';
 import { currentHaul } from '../actions';
+import { dollars } from '../haulCost';
 import { stake } from '../render';
 import { UNIT_WORD } from '../surface';
 import {
@@ -24,7 +25,7 @@ export function Report({ image, style = 'bid' }: { image: string | null; style?:
   const v = (m3: number) => `${formatVolume(m3, u).value} ${formatVolume(1, u).unit}`;
   const l = (m: number) => `${lengthNumber(m, u, 2)} ${u === 'us' ? 'ft' : 'm'}`;
   const area = formatArea(r.area_m2, u);
-  const money = (x: number) => x.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  const money = dollars;
   const surfacesTable = (
     <>
       <h2>Surfaces</h2>

@@ -15,7 +15,7 @@ const DRAWINGS: Record<ToolId, ComponentChildren> = {
   haul: <><circle cx="5" cy="17" r="2" /><path d="M7.5 16.5c6 0 3-9 11-9" /><path d="M15.5 4.5l3.5 3-3.5 3" /></>,
   // A dump truck from the side, loaded.
   trucks: <><path d="M2.5 9.5h11V15H4z" /><path d="M4.5 9.5c1.5-3.5 6-3.5 7.5 0" /><path d="M13.5 11h4l4 3v1h-8" /><circle cx="6.5" cy="17.5" r="2" /><circle cx="17" cy="17.5" r="2" /></>,
-  // A price tag. No currency sign, because the app never assumes one.
+  // A price tag.
   price: <><path d="M3 12.5V4h8.5l9.5 9.5-8.5 8.5z" /><circle cx="7.5" cy="8.5" r="1.4" /></>,
   // One sheet, split by the line you slide: before on the dark side, after on the light.
   compare: <><path d="M3.5 6h17v12h-17z" /><path d="M3.5 6H12v12H3.5z" fill="currentColor" /><path d="M12 3v18" /></>,

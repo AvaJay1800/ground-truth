@@ -253,7 +253,7 @@ export function exportCsv(): void {
     rows.push(['Import (bank)', v(h.balance.borrow_bank_m3).value, v(1).unit]);
     rows.push(['Truckloads', String(h.loads), h.truck.label]);
     rows.push(['Working days', h.days.toFixed(1), `${nTrucks.value} trucks, ${hoursPerDay.value} h days`]);
-    if (h.cost) rows.push(['Cost from your unit prices', h.cost.total.toFixed(0), 'currency as entered']);
+    if (h.cost) rows.push(['Cost from your unit prices', h.cost.total.toFixed(0), 'dollars']);
   }
   const esc = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
   download(`${slug()}.csv`, new Blob([['Quantity,Value,Unit or note', ...rows.map((x) => x.map(esc).join(','))].join('\r\n')], { type: 'text/csv' }));

@@ -9,6 +9,7 @@ import {
 } from '../actions';
 import { CELL_CHOICES_FT, CELL_CHOICES_M } from '../compare';
 import { ACCEPT } from '../load';
+import { dollars } from '../haulCost';
 import { overhaulUnits } from '../movement';
 import { COLUMN_ORDER_LABEL, type ColumnOrder } from '../parse/points';
 import { UNIT_LABEL, UNIT_M, type LinearUnit } from '../surface';
@@ -191,7 +192,7 @@ function PriceField({ label, sig }: { label: string; sig: { value: number | null
   const shown = priceFromPerM3(sig.value, u);
   return (
     <label class="field">{label}
-      <input type="number" min="0" step="0.25" aria-label={`${label}, per ${u === 'us' ? 'cubic yard' : 'cubic meter'}`} placeholder="your price" value={shown === null ? '' : Number(shown.toFixed(2))} onChange={(e) => { const t = (e.target as HTMLInputElement).value; sig.value = t === '' ? null : priceToPerM3(Math.max(0, Number(t)), u); }} />
+      <span class="money"><span>$</span><input type="number" min="0" step="0.25" aria-label={`${label}, dollars per ${u === 'us' ? 'cubic yard' : 'cubic meter'}`} placeholder="price" value={shown === null ? '' : Number(shown.toFixed(2))} onChange={(e) => { const t = (e.target as HTMLInputElement).value; sig.value = t === '' ? null : priceToPerM3(Math.max(0, Number(t)), u); }} /><span>per {u === 'us' ? 'yd³' : 'm³'}</span></span>
     </label>
   );
 }
@@ -433,10 +434,10 @@ function TrucksPanel() {
 function PricePanel() {
   const h = currentHaul(), u = units.value;
   if (!h) return null;
-  const money = (x: number) => x.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  const money = dollars;
   return (
     <>
-      <p class="hint lead">Your own prices, per {u === 'us' ? 'yd³' : 'm³'}. None are assumed.</p>
+      <p class="hint lead">Your own unit prices, in dollars. None are assumed.</p>
       <div class="fields">
         <PriceField label="Excavate" sig={priceCut} />
         <PriceField label="Place and compact" sig={priceFill} />
@@ -444,8 +445,8 @@ function PricePanel() {
         <PriceField label="Import fill" sig={priceImport} />
         {h.rock_m3 > 0 && <PriceField label="Excavate rock" sig={priceRock} />}
         {overhaulData.value && (
-          <label class="field">Overhaul, per {u === 'us' ? 'station yard' : 'm³ × 100 m'}
-            <input type="number" min="0" step="0.01" placeholder="your price" value={overhaulPriceFromStored(priceOverhaul.value, u) === null ? '' : Number(overhaulPriceFromStored(priceOverhaul.value, u)!.toFixed(3))} onChange={(e) => { const t = (e.target as HTMLInputElement).value; priceOverhaul.value = t === '' ? null : overhaulPriceToStored(Math.max(0, Number(t)), u); }} />
+          <label class="field">{u === 'us' ? 'Overhaul' : 'Overhaul, per m³ × 100 m'}
+            <span class="money"><span>$</span><input type="number" min="0" step="0.01" aria-label={`Overhaul, dollars per ${u === 'us' ? 'station yard' : 'cubic meter moved 100 meters'}`} placeholder="price" value={overhaulPriceFromStored(priceOverhaul.value, u) === null ? '' : Number(overhaulPriceFromStored(priceOverhaul.value, u)!.toFixed(3))} onChange={(e) => { const t = (e.target as HTMLInputElement).value; priceOverhaul.value = t === '' ? null : overhaulPriceToStored(Math.max(0, Number(t)), u); }} />{u === 'us' && <span>per <abbr title="Station yard: one cubic yard moved 100 feet past the free haul distance">sta. yd</abbr></span>}</span>
           </label>
         )}
       </div>

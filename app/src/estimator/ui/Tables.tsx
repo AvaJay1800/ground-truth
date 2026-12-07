@@ -1,6 +1,7 @@
 // The working behind the numbers, as tables. Used by the on-screen worksheet and by the printed reports.
 import { formatArea, formatVolume, m3ToYd3, lengthNumber } from '../../math/units';
 import { currentHaul } from '../actions';
+import { dollars } from '../haulCost';
 import { classing } from '../render';
 import { overhaulUnits } from '../movement';
 import { depthBands } from '../takeoff';
@@ -62,7 +63,7 @@ export function BalanceSteps() {
   const ox = h.unsuitable_m3, toPlace = r.fill_m3 + ox;
   const needed = toPlace / h.soil.shrink;
   const off = b.surplus_bank_m3 + b.borrow_bank_m3, loose = h.exportLoose_m3 + h.importLoose_m3;
-  const money = (x: number) => x.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  const money = dollars;
   const rows: Array<[string, string, string]> = [
     ['Cut, as it sits in the ground', 'Summed from the map', `${f.v(r.cut_m3)} ${f.vu} bank`],
     ['Fill, compacted in place', 'Summed from the map', `${f.v(r.fill_m3)} ${f.vu}`],

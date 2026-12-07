@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { balanceShift, cutFill, quantitiesAt, rockCut, type CutFillResult } from '../src/estimator/cutfill';
-import { haulCost, type HaulInputs } from '../src/estimator/haulCost';
+import { dollars, haulCost, type HaulInputs } from '../src/estimator/haulCost';
 import { haulBands, HAUL_EDGES_M, overhaul, overhaulUnits, planMoves, type MovePlan } from '../src/estimator/movement';
 import { takeoff } from '../src/estimator/takeoff';
 
@@ -166,5 +166,14 @@ describe('haul by distance', () => {
     // Every move crosses from the west half to the east half, so none is shorter than 50 m.
     expect(bands[0].bank_m3).toBe(0);
     expect(overhaul(p, 30).bank_m3).toBeCloseTo(p.reuse_bank_m3, 4);
+  });
+});
+
+describe('how a cost is written', () => {
+  it('is whole dollars with a dollar sign and thousands separators', () => {
+    expect(dollars(0)).toBe('$0');
+    expect(dollars(1234.4)).toBe('$1,234');
+    expect(dollars(1234.5)).toBe('$1,235');
+    expect(dollars(2500000)).toBe('$2,500,000');
   });
 });
