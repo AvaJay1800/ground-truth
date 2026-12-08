@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clip frames</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap">
+<style>
+/* The still part of each clip: a heading above the moving drawing and a strip under it, 800 by 800 px.
+   capture.mjs saves one picture per card; make.py drops the app's frames into the 800 by 600 gap. */
+* { margin: 0; box-sizing: border-box; }
+body { font-family: 'Barlow', Arial, sans-serif; }
+.card { width: 800px; height: 800px; background: #17212b; color: #fbfcfa; position: relative; overflow: hidden; }
+.head { height: 140px; padding: 20px 36px 0; }
+h1 { font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif; font-weight: 600; font-size: 58px; line-height: 1.05; letter-spacing: -0.5px; white-space: nowrap; }
+.sub { font-size: 25px; line-height: 1.3; margin-top: 8px; color: #dfe5e1; white-space: nowrap; }
+.sub b { font-weight: 600; color: #fbfcfa; }
+.gap { height: 600px; background: #fbfcfa; }
+.strip { height: 60px; padding: 0 36px; display: flex; align-items: center; justify-content: space-between; font-size: 20px; color: #b9c2bd; }
+.strip b { font-weight: 500; color: #fbfcfa; }
+/* The last card of the video. */
+.end .body { height: 740px; padding: 150px 36px 0; }
+.end h1 { font-size: 132px; line-height: 0.95; letter-spacing: -1.5px; white-space: normal; }
+.end .link { font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif; font-weight: 600; font-size: 60px; line-height: 1.06; color: #f472ae; margin-top: 44px; }
+.end .who { font-size: 30px; line-height: 1.4; margin-top: 44px; color: #dfe5e1; }
+.end .who b { font-weight: 600; color: #fbfcfa; }
+</style>
+</head>
+<body>
+
+<section class="card" id="sweep">
+<div class="head"><h1>One creek, eight years apart.</h1><p class="sub">Westminster, Colorado. Blue was dug out, orange was filled.</p></div>
+<div class="gap"></div>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Photos: USDA NAIP. Lidar: USGS.</span></div>
+</section>
+
+<section class="card" id="haul">
+<div class="head"><h1>Where the dirt goes.</h1><p class="sub">87,132 yd³ stays on site. The rest is 23,578 truckloads.</p></div>
+<div class="gap"></div>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Real USGS lidar. As built, not a design.</span></div>
+</section>
+
+<section class="card" id="layers-0">
+<div class="head"><h1>Two surveys in. This comes out.</h1><p class="sub"><b>1</b>&ensp;The ground in 2013</p></div>
+<div class="gap"></div>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Real USGS lidar. As built, not a design.</span></div>
+</section>
+
+<section class="card" id="layers-1">
+<div class="head"><h1>Two surveys in. This comes out.</h1><p class="sub"><b>2</b>&ensp;The ground in 2020, after the job</p></div>
+<div class="gap"></div>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Real USGS lidar. As built, not a design.</span></div>
+</section>
+
+<section class="card" id="layers-2">
+<div class="head"><h1>Two surveys in. This comes out.</h1><p class="sub"><b>3</b>&ensp;What was cut, in blue, and filled, in orange</p></div>
+<div class="gap"></div>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Real USGS lidar. As built, not a design.</span></div>
+</section>
+
+<section class="card" id="layers-3">
+<div class="head"><h1>Two surveys in. This comes out.</h1><p class="sub"><b>4</b>&ensp;Counted square by square</p></div>
+<div class="gap"></div>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Real USGS lidar. As built, not a design.</span></div>
+</section>
+
+<section class="card" id="layers-4">
+<div class="head"><h1>Two surveys in. This comes out.</h1><p class="sub"><b>5</b>&ensp;Which cut feeds which fill</p></div>
+<div class="gap"></div>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Real USGS lidar. As built, not a design.</span></div>
+</section>
+
+<section class="card end" id="end">
+<div class="body">
+<h1>Try it on<br>your next job.</h1>
+<p class="link">daviddonnell.com/demos/<br>ground-truth/estimator</p>
+<p class="who"><b>David Donnell</b><br>AI advisor, Denver</p>
+</div>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Your files stay on your device.</span></div>
+</section>
+
+</body>
+</html>

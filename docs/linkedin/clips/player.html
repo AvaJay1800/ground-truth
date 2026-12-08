@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Video player for record.mjs</title>
+<style>body { margin: 0; background: #17212b; } canvas { display: block; }</style>
+</head>
+<body>
+<canvas id="stage" width="1080" height="1080"></canvas>
+<script type="module">
+// Plays the recorded frames onto a 1080 px square canvas at 30 frames a second while the browser's own
+// recorder writes an MP4. record.mjs serves this page and the frames, and saves what comes back.
+// Order: aerial sweep, the five layers, the haul arrows, the end card. The recorder is paused while each
+// part's frames load, so loading time is not in the video.
+const FPS = 30, FRAME_MS = 1000 / FPS, MAP_Y = 189, MAP_W = 1080, MAP_H = 810, FADE = 9;
+const stage = document.getElementById('stage');
+const ctx = stage.getContext('2d', { alpha: false });
+const last = new OffscreenCanvas(1080, 1080);          // the frame the previous part ended on, for the fade
+const lastCtx = last.getContext('2d');
+
+const manifest = await (await fetch('/manifest.json')).json();
+const bitmap = async (url, resize) => createImageBitmap(await (await fetch(url)).blob(), resize ? { resizeWidth: MAP_W, resizeHeight: MAP_H, resizeQuality: 'high' } : undefined);
+const loadAll = async (urls, resize) => { const out = []; for (let i = 0; i < urls.length; i += 8) out.push(...await Promise.all(urls.slice(i, i + 8).map((u) => bitmap(u, resize)))); return out; };
+const frames = (clip) => loadAll(Array.from({ length: manifest[clip] }, (_, i) => `/frames/${clip}/${String(i).padStart(3, '0')}.png`), true);
+const title = (name) => bitmap(`/frames/titles/${name}.png`, false);
+const put = (card, map) => { ctx.globalAlpha = 1; ctx.drawImage(card, 0, 0); if (map) ctx.drawImage(map, 0, MAP_Y); };
+
+const stream = stage.captureStream(0);
+const track = stream.getVideoTracks()[0];
+const recorder = new MediaRecorder(stream, { mimeType: 'video/mp4;codecs=avc1.640028', videoBitsPerSecond: 10_000_000 });
+const chunks = [];
+recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+const stats = { planned: 0, drawn: 0, skipped: 0 };
+let started = false, firstOfPart = false;
+
+// Draws frame 0 to count-1 of one part in real time, then pauses the recorder.
+async function play(count, draw) {
+  stats.planned += count;
+  firstOfPart = started;
+  if (started) recorder.resume(); else { recorder.start(); started = true; }
+  await new Promise((done) => {
+    const t0 = performance.now(); let shown = -1;
+    const tick = () => {
+      const now = performance.now() - t0, n = Math.min(count - 1, Math.floor(now / FRAME_MS));
+      if (n !== shown) {
+        if (n - shown > 1) stats.skipped += n - shown - 1;
+        draw(n);
+        // Fade in from where the last part ended.
+        if (firstOfPart && n < FADE) { ctx.globalAlpha = 1 - (n + 1) / (FADE + 1); ctx.drawImage(last, 0, 0); ctx.globalAlpha = 1; }
+        track.requestFrame(); stats.drawn++; shown = n;
+      }
+      if (now >= count * FRAME_MS) done(); else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  recorder.pause();
+  lastCtx.drawImage(stage, 0, 0);
+}
+
+// 1. The aerial sweep: hold on 2013, carry the line across, hold on 2021.
+{
+  const card = await title('sweep'), f = await frames('sweep');
+  const HOLD_IN = 27, HOLD_OUT = 48;
+  await play(HOLD_IN + f.length - 1 + HOLD_OUT, (n) => put(card, f[Math.max(0, Math.min(f.length - 1, n - HOLD_IN))]));
+  f.forEach((b) => b.close());
+}
+
+// 2. The layers: each of the five drawings held, with a short fade into the next.
+{
+  const f = await frames('layers'), cards = await Promise.all(f.map((_, i) => title(`layers-${i}`)));
+  const HOLD = 36, LAST_HOLD = 54, STEP = HOLD + FADE;
+  await play(STEP * (f.length - 1) + LAST_HOLD, (n) => {
+    const i = Math.min(f.length - 1, Math.floor(n / STEP)), into = n - i * STEP;
+    put(cards[i], f[i]);
+    if (i < f.length - 1 && into >= HOLD) { ctx.globalAlpha = (into - HOLD + 1) / (FADE + 1); ctx.drawImage(cards[i + 1], 0, 0); ctx.drawImage(f[i + 1], 0, MAP_Y); ctx.globalAlpha = 1; }
+  });
+  f.forEach((b) => b.close());
+}
+
+// 3. The haul arrows, dashes running.
+{
+  const card = await title('haul'), f = await frames('haul');
+  await play(f.length, (n) => put(card, f[n]));
+  f.forEach((b) => b.close());
+}
+
+// 4. The end card.
+{
+  const card = await title('end');
+  await play(96, () => put(card, null));
+}
+
+const stopped = new Promise((r) => { recorder.onstop = r; });
+recorder.stop();
+await stopped;
+const video = new Blob(chunks, { type: 'video/mp4' });
+await fetch('/save', { method: 'POST', body: video });
+window.__done = { ...stats, seconds: stats.planned / FPS, bytes: video.size };
+</script>
+</body>
+</html>

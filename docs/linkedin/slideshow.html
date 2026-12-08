@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>3.3 inches is 20,000 cubic yards</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap">
+<style>
+/* LinkedIn document post: ten pages, 1080 by 1350 px (4:5). Build the PDF with build.mjs.
+   The look is the estimator's own: ink on a paper sheet, blue for cut, orange for fill,
+   pink for the thing you move, and a title strip at the foot of every sheet.
+   One example all the way through: Little Dry Creek. */
+@page { size: 1080px 1350px; margin: 0; }
+* { margin: 0; box-sizing: border-box; }
+body { font-family: 'Barlow', Arial, sans-serif; background: #56626d; }
+
+.page { width: 1080px; height: 1350px; padding: 76px 72px 128px; position: relative; overflow: hidden;
+  break-after: page; background: #fbfcfa; color: #17212b; display: flex; flex-direction: column; align-items: flex-start; }
+.page > * { flex-shrink: 0; }
+.page.dark { background: #17212b; color: #fbfcfa; }
+.page.vellum { background: #e7ebe6; }
+
+/* No line ends on a stray word: every block of text breaks into lines of about the same length. */
+h1, h2, p { text-wrap: balance; }
+
+h1, h2, .v, .punch, .link, .sum, .say { font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif; font-weight: 600; }
+h1 { font-size: 196px; line-height: 0.92; letter-spacing: -2px; }
+h2 { font-size: 96px; line-height: 1.02; letter-spacing: -0.5px; }
+h2.fit { font-size: 90px; letter-spacing: -1px; }
+h2.big { font-size: 168px; line-height: 0.94; letter-spacing: -1.5px; }
+.lead { font-size: 46px; line-height: 1.28; margin-top: 36px; }
+.body { font-size: 42px; line-height: 1.32; margin-top: 32px; }
+.body.close { font-size: 40px; }
+.note { font-size: 30px; line-height: 1.4; color: #56626d; margin-top: auto; padding-top: 28px; }
+.dark .note { color: #b9c2bd; }
+
+.shot { display: block; width: 936px; margin-top: 36px; border: 2px solid #17212b; }
+
+/* Totals, drawn like the strip along the bottom of the app. */
+.figs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; margin-top: 36px; width: 936px; }
+.figs.one { grid-template-columns: 1fr; }
+.fig { border-top: 8px solid #17212b; padding-top: 14px; }
+.fig.cut { border-top-color: #3a84c4; }
+.fig.fill { border-top-color: #e6831c; }
+.dark .fig { border-top-color: #56626d; }
+.fig .k { font-size: 32px; line-height: 1.25; font-weight: 500; color: #56626d; }
+.fig .v { font-size: 124px; line-height: 1; }
+.fig .v.huge { font-size: 400px; line-height: 0.88; letter-spacing: -6px; }
+.fig .u { font-size: 32px; line-height: 1.3; color: #56626d; }
+.fig .u.loud { font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif; font-weight: 600; font-size: 120px; line-height: 1; color: #fbfcfa; }
+.dark .fig .k, .dark .fig .u { color: #b9c2bd; }
+.dark .fig .u.loud { color: #fbfcfa; }
+
+.punch { font-size: 140px; line-height: 1; color: #f472ae; margin-top: 20px; }
+.sum { font-size: 88px; line-height: 1.06; width: 936px; margin-top: 28px; padding: 22px 0 24px;
+  border-top: 2px solid #56626d; border-bottom: 2px solid #56626d; }
+.say { font-size: 76px; line-height: 1.05; margin-top: 36px; }
+
+/* What it does not do. */
+.rows { margin-top: 40px; border-bottom: 2px solid #17212b; width: 936px; }
+.row { border-top: 2px solid #17212b; padding: 24px 0 26px; }
+.row .what { font-size: 46px; line-height: 1.2; font-weight: 600; }
+.row .instead { font-size: 36px; line-height: 1.35; color: #3d4852; margin-top: 4px; }
+
+/* Closing sheet. */
+.link { font-size: 96px; line-height: 1.04; color: #f472ae; margin-top: 56px; }
+.who { margin-top: auto; width: 936px; border-top: 2px solid #56626d; padding-top: 28px; }
+.who p { font-size: 38px; line-height: 1.4; }
+.who .name { font-weight: 600; }
+
+/* Title strip, like the one under a drawing. */
+.strip { position: absolute; left: 0; right: 0; bottom: 0; height: 92px; padding: 0 72px;
+  border-top: 2px solid #17212b; display: flex; align-items: center; justify-content: space-between;
+  font-size: 28px; color: #56626d; }
+.dark .strip { border-top-color: #56626d; color: #b9c2bd; }
+.strip b { font-weight: 500; color: #17212b; }
+.dark .strip b { color: #fbfcfa; }
+
+.survey { display: block; width: 936px; height: 290px; margin-bottom: 36px; }
+.survey text { font-family: 'Barlow', Arial, sans-serif; }
+</style>
+</head>
+<body>
+
+<section class="page dark">
+<svg class="survey" viewBox="0 0 936 290" role="img" aria-label="Two survey lines of the same ground, one sitting 3.3 inches below the other. Not to scale.">
+<text x="0" y="74" font-size="30" fill="#fbfcfa">2013 survey</text>
+<polyline points="0,130 150,112 300,138 470,120 640,120 790,140 936,118" fill="none" stroke="#fbfcfa" stroke-width="5" stroke-linejoin="round"/>
+<polyline points="0,196 150,178 300,204 470,186 640,186 790,206 936,184" fill="none" stroke="#f472ae" stroke-width="5" stroke-linejoin="round"/>
+<text x="0" y="262" font-size="30" fill="#f472ae">2020 survey, same ground</text>
+<line x1="555" y1="128" x2="555" y2="178" stroke="#fbfcfa" stroke-width="3"/>
+<line x1="541" y1="128" x2="569" y2="128" stroke="#fbfcfa" stroke-width="3"/>
+<line x1="541" y1="178" x2="569" y2="178" stroke="#fbfcfa" stroke-width="3"/>
+<text x="584" y="165" font-size="34" font-weight="600" fill="#fbfcfa">3.3 in</text>
+<text x="936" y="262" font-size="26" fill="#b9c2bd" text-anchor="end">Not to scale</text>
+</svg>
+<h1>3.3 inches<br>is 20,000<br>cubic yards.</h1>
+<p class="lead">Two surveys of the same ground sat 3.3&nbsp;inches apart. Over 44.6&nbsp;acres, that is about 20,000&nbsp;cubic&nbsp;yards of dirt that does not exist.</p>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Sheet 1 of 10</span></div>
+</section>
+
+<section class="page">
+<h2>Every earthwork number starts with two files.</h2>
+<p class="lead">Existing ground and design grade.<br>Cut and fill is one minus the other.<br>I built a tool that shows the subtraction.</p>
+<img class="shot" src="img/app.jpg" alt="The Ground Truth Estimator: steps down the left, a cut and fill map of a creek in the middle, totals along the bottom.">
+<p class="note">It runs in the browser. Your files never leave your machine.</p>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Sheet 2 of 10</span></div>
+</section>
+
+<section class="page">
+<h2>I tried it on a real job.</h2>
+<p class="lead">Little Dry Creek in Westminster,&nbsp;Colorado. The creek was regraded and the flood plain lowered.</p>
+<img class="shot" src="img/creek-aerial.jpg" alt="Aerial photo of the creek split down the middle. Left of the line is July 2013. Right of it is August 2021, with blue cut and orange fill drawn over the new channel.">
+<p class="note">Left: July&nbsp;2013. Right: August&nbsp;2021.<br>Cut in blue, fill in orange. Photos: USDA&nbsp;NAIP.</p>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Sheet 3 of 10</span></div>
+</section>
+
+<section class="page dark">
+<h2 class="fit">The design is not public.<br>So I used two public surveys.</h2>
+<p class="body">USGS lidar, flown before the work and after.<br>On ground that never moved, they sat</p>
+<p class="punch">3.3 inches apart.</p>
+<p class="body">Leave that in and you count dirt nobody dug.</p>
+<p class="sum">44.6 acres × 3.3 inches<br>= about 20,000 yd³</p>
+<p class="note">The tool takes the offset out, then ignores anything under 0.28&nbsp;ft.</p>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Sheet 4 of 10</span></div>
+</section>
+
+<section class="page">
+<h2>What moved</h2>
+<div class="figs">
+<div class="fig cut"><p class="k">Cut</p><p class="v">331,390</p><p class="u">yd³ ± 10,528</p></div>
+<div class="fig fill"><p class="k">Fill</p><p class="v">78,419</p><p class="u">yd³ ± 5,555</p></div>
+</div>
+<img class="shot" src="img/creek-cut-fill.jpg" alt="Cut and fill map of Little Dry Creek: a long band of blue cut along the creek, darkest in the channel and a pond, with patches of orange fill beside it.">
+<p class="note">As built, inside 44.6 acres I outlined by hand. Not the job's pay quantity.</p>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Sheet 5 of 10</span></div>
+</section>
+
+<section class="page">
+<h2>Where does the dirt go?</h2>
+<img class="shot" src="img/creek-haul.jpg" alt="Haul plan for Little Dry Creek: black arrows run from blue cut to orange fill, and a line of boxes down the creek shows how much leaves the site from each square.">
+<p class="body">87,132&nbsp;yd³ of cut stays on site as fill.<br>Average haul: 205&nbsp;ft.</p>
+<p class="note">Straight lines between 200&nbsp;ft squares, not haul roads.</p>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Sheet 6 of 10</span></div>
+</section>
+
+<section class="page dark">
+<h2>The rest has nowhere to go.</h2>
+<div class="figs one">
+<div class="fig"><p class="k">Leaves the site</p><p class="v huge">23,578</p><p class="u loud">truckloads</p></div>
+</div>
+<p class="body">244,258&nbsp;yd³ in the ground<br>swells to 308,376 in the truck.</p>
+<p class="note">What the two surveys imply, not how the contractor ran the job.<br>Truck size and swell are settings.</p>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Sheet 7 of 10</span></div>
+</section>
+
+<section class="page">
+<h2>There is no AI inside it.</h2>
+<p class="lead">It is plain math.<br>You can check every step on a worksheet.</p>
+<img class="shot" src="img/creek-worksheet.jpg" alt="The worksheet for Little Dry Creek: where the two surveys came from, what was compared, and the rule for each cell.">
+<p class="say">AI is how one person built it.</p>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Sheet 8 of 10</span></div>
+</section>
+
+<section class="page vellum">
+<h2>What it does not do</h2>
+<div class="rows">
+<div class="row"><p class="what">Read PDF plan sheets</p><p class="instead">It needs a surface file.</p></div>
+<div class="row"><p class="what">Follow haul roads</p><p class="instead">Hauls are straight lines.</p></div>
+<div class="row"><p class="what">Model more than one soil</p><p class="instead">One shrink and swell for the whole site.</p></div>
+<div class="row"><p class="what">Have a track record yet</p><p class="instead">No Civil 3D or drone export has been tried. Bring one.</p></div>
+<div class="row"><p class="what">Replace your judgment</p><p class="instead">It is an estimate, not a bid.</p></div>
+</div>
+<p class="body close">I design software for people who do this work.<br>I am not an estimator. If a step is wrong, tell me.</p>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Sheet 9 of 10</span></div>
+</section>
+
+<section class="page dark">
+<h2 class="big">Try it on your next job.</h2>
+<p class="link">daviddonnell.com/demos/<br>ground-truth/estimator</p>
+<p class="body">Nothing to install. Your files stay on your device.</p>
+<div class="who">
+<p class="name">David Donnell</p>
+<p>AI advisor, Denver</p>
+<p>hello@daviddonnell.com</p>
+</div>
+<div class="strip"><span><b>Ground Truth Estimator</b> by David Donnell</span><span>Sheet 10 of 10</span></div>
+</section>
+
+</body>
+</html>
