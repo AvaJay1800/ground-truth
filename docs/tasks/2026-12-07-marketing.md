@@ -25,7 +25,7 @@ Live links to use everywhere:
 
 ### Midday: get the first post ready
 
-- [ ] Pick which post goes first. My recommendation: post 2 ("where the dirt goes") with the clip, because it has the strongest picture. Post 1 follows a few days later.
+- [ ] Pick which post goes first. My recommendation: post 2 ("where the soil goes") with the clip, because it has the strongest picture. Post 1 follows a few days later.
 - [ ] Revise the three drafts from the recording (Claude). They do not mention topsoil respread, over-excavation and rock, haul by distance, the seven-step layout or Before and after. The facts are in the table under "Added since these drafts".
 - [ ] Replace the three `[link to the live demo]` placeholders and the `[link to the Oso demo]` placeholder with the links above.
 - [ ] Open each image in `docs/img/` named in the drafts and check that it still matches the app. They were captured before the one-screen layout.

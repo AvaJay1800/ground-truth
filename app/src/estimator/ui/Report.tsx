@@ -2,7 +2,7 @@
 // Three ways to hand the same estimate to three different readers:
 //   bid      for whoever prices the job: quantities, range, balance, trucks, cost
 //   takeoff  for whoever checks the numbers: every square and every depth band
-//   haul     for whoever moves the dirt: which squares feed which, how far, what leaves
+//   haul     for whoever moves the earth: which squares feed which, how far, what leaves
 import { formatArea, formatVolume, lengthNumber } from '../../math/units';
 import { currentHaul } from '../actions';
 import { dollars } from '../haulCost';

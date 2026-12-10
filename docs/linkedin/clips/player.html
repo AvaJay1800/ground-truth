@@ -2,20 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Video player for record.mjs</title>
+<title>Video encoder for record.mjs</title>
 <style>body { margin: 0; background: #17212b; } canvas { display: block; }</style>
 </head>
 <body>
 <canvas id="stage" width="1080" height="1080"></canvas>
 <script type="module">
-// Plays the recorded frames onto a 1080 px square canvas at 30 frames a second while the browser's own
-// recorder writes an MP4. record.mjs serves this page and the frames, and saves what comes back.
-// Order: aerial sweep, the five layers, the haul arrows, the end card. The recorder is paused while each
-// part's frames load, so loading time is not in the video.
-const FPS = 30, FRAME_MS = 1000 / FPS, MAP_Y = 189, MAP_W = 1080, MAP_H = 810, FADE = 9;
+// Draws the captured frames onto a 1080 px square canvas and encodes each one as a video frame, 30 a second.
+// Every frame is handed to the encoder and waited for, so none can be dropped and each lasts exactly 1/30 s.
+// record.mjs serves this page and the frames, and saves the MP4 this page builds.
+// Order: aerial sweep, the five layers, the haul arrows, the end card.
+const FPS = 30, MAP_Y = 189, MAP_W = 1080, MAP_H = 810, FADE = 9, SIZE = 1080, TICKS = 1000, SCALE = FPS * TICKS;
 const stage = document.getElementById('stage');
 const ctx = stage.getContext('2d', { alpha: false });
-const last = new OffscreenCanvas(1080, 1080);          // the frame the previous part ended on, for the fade
+const last = new OffscreenCanvas(SIZE, SIZE);          // the frame the previous part ended on, for the fade
 const lastCtx = last.getContext('2d');
 
 const manifest = await (await fetch('/manifest.json')).json();
@@ -25,35 +25,38 @@ const frames = (clip) => loadAll(Array.from({ length: manifest[clip] }, (_, i) =
 const title = (name) => bitmap(`/frames/titles/${name}.png`, false);
 const put = (card, map) => { ctx.globalAlpha = 1; ctx.drawImage(card, 0, 0); if (map) ctx.drawImage(map, 0, MAP_Y); };
 
-const stream = stage.captureStream(0);
-const track = stream.getVideoTracks()[0];
-const recorder = new MediaRecorder(stream, { mimeType: 'video/mp4;codecs=avc1.640028', videoBitsPerSecond: 10_000_000 });
-const chunks = [];
-recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-const stats = { planned: 0, drawn: 0, skipped: 0 };
-let started = false, firstOfPart = false;
+// The encoder: H.264, the best profile this browser offers.
+const samples = [];                                    // { data, key } in the order they play
+let avcC = null, failure = null, codec = null;
+const encoder = new VideoEncoder({
+  output: (chunk, meta) => {
+    if (meta?.decoderConfig?.description) avcC = new Uint8Array(meta.decoderConfig.description);
+    if (chunk.timestamp !== samples.length * Math.round(1e6 / FPS)) failure = 'The encoder returned frames out of order';
+    const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data);
+    samples.push({ data, key: chunk.type === 'key' });
+  },
+  error: (e) => { failure = e.message; },
+});
+for (const name of ['avc1.640028', 'avc1.4D0028', 'avc1.42E028']) {
+  const config = { codec: name, width: SIZE, height: SIZE, framerate: FPS, bitrate: 8_000_000, avc: { format: 'avc' } };
+  if ((await VideoEncoder.isConfigSupported(config)).supported) { encoder.configure(config); codec = name; break; }
+}
+if (!codec) throw new Error('This browser cannot encode H.264');
+let sent = 0;
 
-// Draws frame 0 to count-1 of one part in real time, then pauses the recorder.
+// Draws frame 0 to count-1 of one part and encodes each.
 async function play(count, draw) {
-  stats.planned += count;
-  firstOfPart = started;
-  if (started) recorder.resume(); else { recorder.start(); started = true; }
-  await new Promise((done) => {
-    const t0 = performance.now(); let shown = -1;
-    const tick = () => {
-      const now = performance.now() - t0, n = Math.min(count - 1, Math.floor(now / FRAME_MS));
-      if (n !== shown) {
-        if (n - shown > 1) stats.skipped += n - shown - 1;
-        draw(n);
-        // Fade in from where the last part ended.
-        if (firstOfPart && n < FADE) { ctx.globalAlpha = 1 - (n + 1) / (FADE + 1); ctx.drawImage(last, 0, 0); ctx.globalAlpha = 1; }
-        track.requestFrame(); stats.drawn++; shown = n;
-      }
-      if (now >= count * FRAME_MS) done(); else requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  });
-  recorder.pause();
+  const fade = sent > 0;
+  for (let n = 0; n < count; n++) {
+    draw(n);
+    // Fade in from where the last part ended.
+    if (fade && n < FADE) { ctx.globalAlpha = 1 - (n + 1) / (FADE + 1); ctx.drawImage(last, 0, 0); ctx.globalAlpha = 1; }
+    const frame = new VideoFrame(stage, { timestamp: sent * Math.round(1e6 / FPS), duration: Math.round(1e6 / FPS) });
+    encoder.encode(frame, { keyFrame: sent % FPS === 0 });
+    frame.close(); sent++;
+    while (encoder.encodeQueueSize > 2) await new Promise((r) => setTimeout(r, 1));
+    if (failure) throw new Error(failure);
+  }
   lastCtx.drawImage(stage, 0, 0);
 }
 
@@ -90,12 +93,42 @@ async function play(count, draw) {
   await play(96, () => put(card, null));
 }
 
-const stopped = new Promise((r) => { recorder.onstop = r; });
-recorder.stop();
-await stopped;
-const video = new Blob(chunks, { type: 'video/mp4' });
+await encoder.flush();
+if (failure) throw new Error(failure);
+if (!avcC || samples.length !== sent) throw new Error(`The encoder returned ${samples.length} of ${sent} frames`);
+
+// Writes a plain MP4: the index (moov) first, then the frames (mdat), every frame TICKS long.
+const bytes = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
+const u32 = (...ns) => { const out = new Uint8Array(ns.length * 4), v = new DataView(out.buffer); ns.forEach((n, i) => v.setUint32(i * 4, n)); return out; };
+const u16 = (...ns) => { const out = new Uint8Array(ns.length * 2), v = new DataView(out.buffer); ns.forEach((n, i) => v.setUint16(i * 2, n)); return out; };
+const text = (t) => Uint8Array.from(t, (c) => c.charCodeAt(0));
+const zeros = (n) => new Uint8Array(n);
+const box = (type, ...parts) => { const body = bytes(...parts); return bytes(u32(body.length + 8), text(type), body); };
+const MATRIX = u32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000);
+const length = samples.length * TICKS;
+const keys = samples.flatMap((x, i) => (x.key ? [i + 1] : []));
+const moov = (firstFrameAt) => box('moov',
+  box('mvhd', u32(0, 0, 0, SCALE, length, 0x10000), u16(0x100, 0), zeros(8), MATRIX, zeros(24), u32(2)),
+  box('trak',
+    box('tkhd', u32(7, 0, 0, 1, 0, length), zeros(8), u16(0, 0, 0, 0), MATRIX, u32(SIZE << 16, SIZE << 16)),
+    box('mdia',
+      box('mdhd', u32(0, 0, 0, SCALE, length), u16(0x55c4, 0)),
+      box('hdlr', u32(0, 0), text('vide'), zeros(12), text('VideoHandler\0')),
+      box('minf',
+        box('vmhd', u32(1), zeros(8)),
+        box('dinf', box('dref', u32(0, 1), box('url ', u32(1)))),
+        box('stbl',
+          box('stsd', u32(0, 1), box('avc1', zeros(6), u16(1), zeros(16), u16(SIZE, SIZE), u32(0x480000, 0x480000, 0), u16(1), zeros(32), u16(0x18, 0xffff), box('avcC', avcC))),
+          box('stts', u32(0, 1, samples.length, TICKS)),
+          box('stss', u32(0, keys.length, ...keys)),
+          box('stsc', u32(0, 1, 1, samples.length, 1)),
+          box('stsz', u32(0, 0, samples.length, ...samples.map((x) => x.data.length))),
+          box('stco', u32(0, 1, firstFrameAt)))))));
+const ftyp = box('ftyp', text('isom'), u32(0x200), text('isomiso2avc1mp41'));
+const mdat = box('mdat', ...samples.map((x) => x.data));
+const video = new Blob([ftyp, moov(ftyp.length + moov(0).length + 8), mdat], { type: 'video/mp4' });
 await fetch('/save', { method: 'POST', body: video });
-window.__done = { ...stats, seconds: stats.planned / FPS, bytes: video.size };
+window.__done = { frames: samples.length, keyframes: keys.length, seconds: samples.length / FPS, bytes: video.size, codec };
 </script>
 </body>
 </html>

@@ -13,7 +13,7 @@ The facts the posts lean on, in one place, so an edit does not drift from them. 
 | File | Who makes it | What it usually arrives as |
 |---|---|---|
 | Existing ground (the topo) | A surveyor's field shots, a drone flight processed into a surface, or public lidar when nobody has been on site yet | A points file (PNEZD), a LandXML surface, a GeoTIFF elevation model from the drone software, or contours in a DXF |
-| Design grade | The civil engineer, in Civil 3D or OpenRoads. When the bid set is PDF only, someone on the contractor's side rebuilds it from the contours and spot elevations in takeoff software | A LandXML surface or a DXF. It is finished grade, so the dirt stops lower, at subgrade |
+| Design grade | The civil engineer, in Civil 3D or OpenRoads. When the bid set is PDF only, someone on the contractor's side rebuilds it from the contours and spot elevations in takeoff software | A LandXML surface or a DXF. It is finished grade, so the earthwork stops lower, at subgrade |
 
 **Little Dry Creek, Westminster, Colorado (real, as built)**
 
@@ -50,11 +50,11 @@ Existing ground is USGS 3DEP lidar, the 1 meter bare-earth model, flown between 
 
 Design: I do not have one. The design surface for that job is not public. So I used the next USGS flight, May 2020 to March 2021, after the work. That makes this an as-built quantity and not a bid quantity, and the tool says "As built" on the map, in the report and in every export.
 
-Before trusting the difference, I compared the two flights on ground that never moved. They sat 3.3 inches apart. Across 44.6 acres, that offset alone is about 20,000 cubic yards of dirt that does not exist. The tool takes it out, then ignores anything under 0.28 ft, which is as fine as these two surveys can tell apart.
+Before trusting the difference, I compared the two flights on ground that never moved. They sat 3.3 inches apart. Across 44.6 acres, that offset alone is about 20,000 cubic yards of earth that does not exist. The tool takes it out, then ignores anything under 0.28 ft, which is as fine as these two surveys can tell apart.
 
 What is left: about 331,000 cubic yards of cut and 78,000 of fill inside the area I outlined. I drew that outline around the grading I could see. It is not the contract limit and this is not the job's pay quantity.
 
-What it reads: LandXML from Civil 3D or Trimble Business Center, GeoTIFF from a drone or lidar flight, DXF, or a surveyor's points file. Feet, US survey feet or meters. It handles topsoil strip and the pavement or slab section, because the engineer's surface is finished grade and the dirt stops at subgrade.
+What it reads: LandXML from Civil 3D or Trimble Business Center, GeoTIFF from a drone or lidar flight, DXF, or a surveyor's points file. Feet, US survey feet or meters. It handles topsoil strip and the pavement or slab section, because the engineer's surface is finished grade and the earthwork stops at subgrade.
 
 It runs in the browser. Your files are read on your own machine and never uploaded. With a bid on the table, that matters.
 
@@ -62,9 +62,9 @@ I design software for people who do this work. I am not an estimator. Both Littl
 
 [link to the live demo]
 
-## Post 2: where the dirt goes
+## Post 2: where the soil goes
 
-A cut and fill total tells you how much dirt. It does not tell you where it goes.
+A cut and fill total tells you how much earth moves. It does not tell you where it goes.
 
 Here is a building pad on a hillside. The ground is real USGS terrain near Parker, Colorado. The pad is one I made up to practice on: 380 by 240 ft, 3:1 slopes.
 
@@ -76,7 +76,7 @@ So I added a button for the question that comes next: how far would the pad have
 
 Then the part I wanted to see. The tool cuts the site into 50 ft squares, lettered and numbered like a takeoff grid. Each square uses its own cut first. What is left over gets paired, cut squares to fill squares, for the least total haul: yards times distance, added up across the site.
 
-The picture is the result. Blue is cut, orange is fill, and every arrow is dirt moving from one square to another. Thicker arrows carry more. On screen, dashes travel along them in the direction of the haul. Average haul on this pad: 263 ft.
+The picture is the result. Blue is cut, orange is fill, and every arrow is soil moving from one square to another. Thicker arrows carry more. On screen, dashes travel along them in the direction of the haul. Average haul on this pad: 263 ft.
 
 Same view on Little Dry Creek, a real creek job in Westminster measured from two USGS lidar flights: about 87,000 yards stays on site and about 244,000 bank yards has nowhere to go. That is 308,000 loose yards at a swell of 1.26, and roughly 23,600 tri-axle loads. Those figures describe the two surveys. They are not a record of how the contractor ran the job.
 
@@ -94,7 +94,7 @@ The person pricing the job wants cut, fill, net, the range on each, the balance 
 
 The person checking the takeoff wants every square: cut and fill in each one, rows and columns that add up to the total, and the volumes broken out by depth.
 
-The person moving the dirt wants a map with arrows and a short list: this much from C4 to D6, how far, and what leaves the site.
+The person moving the earth wants a map with arrows and a short list: this much from C4 to D6, how far, and what leaves the site.
 
 So the tool exports all three. Bid summary, takeoff worksheet, haul plan. Each one prints as a PDF, saves as a plan sheet, and comes out as a CSV. The squares CSV carries the center of each square in the job's own coordinates, so it lines up with the plans.
 

@@ -1,5 +1,5 @@
-// Makes the video: plays the frames from capture.mjs --video through Microsoft Edge's own recorder and saves
-// the MP4 it writes. No other software is needed.
+// Makes the video: Microsoft Edge encodes the frames from capture.mjs --video one at a time (player.html) and
+// this saves the MP4. No other software is needed.
 // Usage:  node record.mjs <framesDir> [checkDir] [--check-only]
 // With checkDir it also opens the finished video, prints its length and size, and saves a few stills from it.
 import { spawn } from 'node:child_process';
@@ -70,9 +70,9 @@ try {
     await send('Page.navigate', { url: `http://127.0.0.1:${WEB}/player.html` });
     let done;
     for (let i = 0; i < 240 && !done; i++) { await sleep(500); if (problems.length) throw new Error(problems[0]); done = await evaluate('window.__done ? JSON.stringify(window.__done) : null'); }
-    if (!done) throw new Error('The recording did not finish in two minutes');
+    if (!done) throw new Error('The encoding did not finish in two minutes');
     d = JSON.parse(done);
-    console.log(`Recorded ${d.drawn} of ${d.planned} frames (${d.skipped} skipped), ${d.seconds.toFixed(1)} s planned, ${(statSync(OUT).size / 1e6).toFixed(1)} MB`);
+    console.log(`Encoded ${d.frames} frames (${d.keyframes} keyframes, ${d.codec}), ${d.seconds.toFixed(1)} s, ${(statSync(OUT).size / 1e6).toFixed(1)} MB`);
     console.log('Wrote ' + OUT);
   }
 
@@ -81,7 +81,6 @@ try {
     await send('Emulation.setDeviceMetricsOverride', { width: 540, height: 540, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: `http://127.0.0.1:${WEB}/check.html` });
     await sleep(800);
-    // The recorder writes the file in pieces, so the browser learns the full length only once it has read them all.
     const info = JSON.parse(await evaluate(`new Promise((r) => { const v = document.getElementById('v'); v.preload = 'auto'; let tries = 0;
       const look = () => { const read = v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0;
         if (v.duration > 4 || ++tries > 20 || v.error) r(JSON.stringify({ seconds: v.duration, read, width: v.videoWidth, height: v.videoHeight, error: v.error && v.error.message })); else setTimeout(look, 250); };
@@ -94,5 +93,16 @@ try {
       const shot = await send('Page.captureScreenshot', { format: 'jpeg', quality: 85 });
       writeFileSync(join(checkDir, `at-${t.toFixed(1).padStart(4, '0')}s.jpg`), Buffer.from(shot.data, 'base64'));
     }
+    // Steps through the sweep a frame at a time and finds the before-and-after line in each, to show it moves evenly.
+    const line = JSON.parse(await evaluate(`(async () => { const v = document.getElementById('v'), c = new OffscreenCanvas(1080, 200), x = c.getContext('2d', { willReadFrequently: true });
+      const at = (n) => new Promise((r) => { v.onseeked = () => requestAnimationFrame(() => requestAnimationFrame(() => { x.drawImage(v, 0, 200, 1080, 200, 0, 0, 1080, 200); r(x.getImageData(0, 0, 1080, 200).data); })); v.currentTime = (n + 0.5) / 30; });
+      const end = (await at(150)).slice(), out = [];
+      for (let n = 20; n <= 118; n++) { const d = await at(n); let edge = 0;
+        for (let col = 1079; col >= 0 && !edge; col--) { let sum = 0; for (let row = 0; row < 200; row++) { const i = (row * 1080 + col) * 4; sum += Math.abs(d[i + 1] - end[i + 1]); } if (sum / 200 > 6) edge = col; }
+        out.push(edge); }
+      return JSON.stringify(out); })()`));
+    const steps = line.slice(1).map((x, i) => line[i] - x);
+    console.log('Line position, frames 20 to 118:', line.join(' '));
+    console.log(`Largest move between two frames: ${Math.max(...steps)} px. Frames where it moved backward: ${steps.filter((x) => x < 0).length}`);
   }
 } finally { ws.close(); child.kill(); server.close(); }

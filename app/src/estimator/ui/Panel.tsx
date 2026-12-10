@@ -34,7 +34,7 @@ const SLOT_TEXT: Record<Slot, { title: string; hint: string }> = {
 /** What each step is called and what it is for. The rail and the panel header both read this. */
 export const TOOLS: Record<ToolId, { title: string; purpose: string }> = {
   surfaces: { title: 'Surfaces', purpose: 'The ground as it is, and the ground as designed.' },
-  topsoil: { title: 'Topsoil and paving', purpose: 'What sits between the surfaces in your files and the dirt you move.' },
+  topsoil: { title: 'Topsoil and paving', purpose: 'What sits between the surfaces in your files and the earth you move.' },
   soil: { title: 'Soil and rock', purpose: 'What the geotechnical report says about the ground.' },
   balance: { title: 'Balance', purpose: 'How far the design would have to move for the cut to make the fill.' },
   haul: { title: 'Haul', purpose: 'Which cut feeds which fill, and how far it goes.' },

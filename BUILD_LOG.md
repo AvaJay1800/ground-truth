@@ -2,6 +2,33 @@
 
 Dated notes on what was built, what went wrong, what I learned, and one clip-worthy moment per phase.
 
+## 2026-12-10 — A slideshow, three clips and a video for LinkedIn
+
+David asked for things to post that show the estimator to people outside construction. Everything is in `docs/linkedin/` and uses one example, Little Dry Creek.
+
+**Built**
+
+- A ten-page slideshow for a LinkedIn document post, 1080 by 1350 px. `build.mjs` makes the PDF and lists any block of text that ends on a stray word.
+- Three animated GIFs recorded from the app itself: the before-and-after line crossing the aerial photos, the five drawings, and the haul arrows with their dashes moving.
+- A 19.8 second square video that joins the three, with the words on screen because the feed plays without sound.
+- `slideshow-post.md` holds the post copy, the first comment, what is untested and where each number comes from.
+- One wording rule across all of it and the app: soil, earth or earthwork. The word David does not want is gone from the app's Topsoil step, the README, the post drafts and this log.
+
+**Problems hit**
+
+- The first video froze for 2.6 seconds and then the line jumped. Edge's live recorder had dropped 78 frames as the sweep began. I had checked ten stills spread over the clip and called it good, and ten stills cannot show a freeze. David saw it on the first play.
+- The fix was to stop recording in real time. `player.html` now hands each frame to the browser's H.264 encoder and waits for it, then writes a plain MP4 with every frame exactly 1/30 of a second long. `record.mjs` plays the result back and finds the line on every frame of the sweep.
+- The first GIFs were 6 to 13 MB. One shared 255 color palette, and storing only the pixels that changed since the frame before, brought them to 0.6 to 3.4 MB.
+
+**Learned**
+
+- A check has to be able to fail on the fault you are worried about. For motion that means looking at every frame, not a sample.
+
+**Not done**
+
+- None of it has been uploaded to LinkedIn, so the previews there are unseen.
+- The wording change in the app is in the source only. The live site keeps the old line until the next publish.
+
 ## 2026-12-07 — The estimator on a phone
 
 David opened it on his phone and found three rough spots: the steps were a strip in the middle of the page with no sign that it scrolled, and the start-screen heading rode up into the top bar.
@@ -222,7 +249,7 @@ David picked three more gaps from the same list: topsoil that goes back on, haul
 
 **Learned**
 
-- Respread is a question about which surface the engineer drew. If it is finished grade, the dirt stops below the topsoil. If it is subgrade, respread is only a quantity to buy or stockpile. The app has to ask, so it is a checkbox with the plain reason next to it.
+- Respread is a question about which surface the engineer drew. If it is finished grade, the earthwork stops below the topsoil. If it is subgrade, respread is only a quantity to buy or stockpile. The app has to ask, so it is a checkbox with the plain reason next to it.
 - Without knowing where the lawns are, the honest way to lower the target is a site average. That gets the net right and the cut and fill split only roughly, and the panel says so.
 - Station yards are yards times stations of 100 ft. Overhaul only means something once someone states the free haul, so the app shows none until a distance is typed.
 - I left out "use a dozer under 300 ft, scrapers beyond" hints. Every source gives different breakpoints and I could not cite one.
@@ -242,7 +269,7 @@ Practice site, 2,344 yards to bring in and nothing leaving. Type 2 ft of over-ex
 
 ## 2026-12-06 — Balance the site
 
-After the haul plan I looked at what the paid takeoff tools offer that this one did not, and asked David which gap to close first. He picked the smallest: tell me how far to move the design so the dirt balances.
+After the haul plan I looked at what the paid takeoff tools offer that this one did not, and asked David which gap to close first. He picked the smallest: tell me how far to move the design so the earthwork balances.
 
 **Built**
 
@@ -266,7 +293,7 @@ After the haul plan I looked at what the paid takeoff tools offer that this one 
 
 **Clip-worthy moment**
 
-Practice site, haul plan on. Dashed boxes in the corner add up to 2,344 yards that have to come in by truck. Click "Find the balance." The pad drops 0.49 ft, the boxes disappear, and every arrow on the sheet is dirt that was already on site.
+Practice site, haul plan on. Dashed boxes in the corner add up to 2,344 yards that have to come in by truck. Click "Find the balance." The pad drops 0.49 ft, the boxes disappear, and every arrow on the sheet is soil that was already on site.
 
 **Assumed**
 
@@ -274,7 +301,7 @@ Practice site, haul plan on. Dashed boxes in the corner add up to 2,344 yards th
 - One shrink factor for the whole site, the one for the material selected.
 - Balance means the cut makes the fill. It says nothing about whether the cut is suitable to use as fill.
 
-## 2026-12-06 — Where the dirt goes: takeoff grid, haul plan, worksheet, three reports
+## 2026-12-06 — Where the soil goes: takeoff grid, haul plan, worksheet, three reports
 
 A cut and fill total tells you how much. It does not tell you where it goes. David asked for a map of earth moving across the site, the whole working on screen, and three ways to hand the estimate over, the way a contractor would want to read it.
 

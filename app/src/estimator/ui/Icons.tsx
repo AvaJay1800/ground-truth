@@ -11,7 +11,7 @@ const DRAWINGS: Record<ToolId, ComponentChildren> = {
   soil: <><path d="M3.5 19.5l2-6.5 5.5-3.5 6.5 2 3 5-1 3z" /><path d="M11 9.5l1.5 5.5 5-3.5M12.5 15l-3 4.5" /><path d="M5 6h.01M9.5 4.5h.01M14.5 5.5h.01M18.5 7.5h.01" stroke-width="2.2" /></>,
   // A beam scale: cut on one pan, fill on the other.
   balance: <><path d="M12 4.5V19M8 19.5h8M4.5 7.5h15" /><path d="M4.5 7.5L2 14h5zM19.5 7.5L17 14h5z" /></>,
-  // From where the dirt is cut to where it is placed.
+  // From where the soil is cut to where it is placed.
   haul: <><circle cx="5" cy="17" r="2" /><path d="M7.5 16.5c6 0 3-9 11-9" /><path d="M15.5 4.5l3.5 3-3.5 3" /></>,
   // A dump truck from the side, loaded.
   trucks: <><path d="M2.5 9.5h11V15H4z" /><path d="M4.5 9.5c1.5-3.5 6-3.5 7.5 0" /><path d="M13.5 11h4l4 3v1h-8" /><circle cx="6.5" cy="17.5" r="2" /><circle cx="17" cy="17.5" r="2" /></>,

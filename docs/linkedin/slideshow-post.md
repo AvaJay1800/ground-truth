@@ -11,7 +11,7 @@ Three GIFs in `clips/`, each 800 by 800 px and recorded from the app itself, Lit
 | File | What moves | Length | Size |
 |---|---|---|---|
 | `clips/sweep.gif` | The before-and-after line crosses the aerial photos, July 2013 to August 2021, with cut and fill on the 2021 side | 7.2 s | 1.8 MB |
-| `clips/layers.gif` | Five drawings of the same ground: 2013 survey, 2020 survey, cut and fill, takeoff grid, haul plan | 9.0 s | 3.4 MB |
+| `clips/layers.gif` | "From two surveys to a haul plan." Five drawings of the same ground: 2013 survey, 2020 survey, cut and fill, takeoff grid, haul plan | 9.0 s | 3.4 MB |
 | `clips/haul.gif` | Dashes run along the haul arrows at the west end of the creek | 3.2 s | 0.6 MB |
 
 A PDF cannot play a GIF, so these do not go inside the slideshow. Post one as the picture on its own post. `sweep.gif` is the one to lead with. I have not uploaded any of them to LinkedIn, so check that the GIF plays in the post preview before you publish.
@@ -27,7 +27,7 @@ To record them again: start the dev server, then `node clips/capture.mjs <frames
 
 ## Video
 
-`ground-truth-estimator.mp4` joins the three clips into one: 1080 by 1080 px, 19.8 seconds, 30 frames a second, 17.9 MB, no sound. Upload it with "Add media" as a video post. LinkedIn plays video without sound in the feed, so the words are on the screen.
+`ground-truth-estimator.mp4` joins the three clips into one: 1080 by 1080 px, 19.8 seconds, 30 frames a second, 17.8 MB, no sound. Upload it with "Add media" as a video post. LinkedIn plays video without sound in the feed, so the words are on the screen.
 
 | Seconds | What is on screen |
 |---|---|
@@ -36,11 +36,36 @@ To record them again: start the dev server, then `node clips/capture.mjs <frames
 | 13 to 17 | The haul arrows at the west end of the creek, dashes moving |
 | 17 to 20 | "Try it on your next job." and the link |
 
-The caption for the sweep clip above works for the video too.
+Post copy for the video:
 
-The file was recorded with the browser's own recorder, not a video editor. It plays start to finish in Edge. I have not uploaded it to LinkedIn. If LinkedIn refuses the file or the preview stops early, open it in the Windows Photos or Clipchamp app and export it again as MP4, which rewrites it in the plainest form.
+How much soil does it take to rebuild a creek?
 
-To record it again: start the dev server, then `node clips/capture.mjs <framesDir> --video` and `node clips/record.mjs <framesDir>`.
+I am a UX and UI designer. For seven years I have designed software for people who answer questions like that, including takeoff and estimating workflows. This time I built the tool myself.
+
+It compares two public surveys of Little Dry Creek in Westminster, Colorado, flown before and after the work: about 331,000 cubic yards cut, 78,000 filled and 23,578 truckloads left over. That is what the surveys show, not the contractor's pay quantity.
+
+I designed it and built it with AI coding tools. There is no AI inside the tool itself, just tested math you can check on a worksheet.
+
+This is the work I want to do for your company as a forward-deployed designer, engineer and AI operator: sit with the people doing the job, learn their workflow and build the tool that fits it.
+
+If a job in your office still runs on spreadsheets and retyping, tell me about it: hello@daviddonnell.com
+
+Try it on your next job. It runs in the browser and your files stay on your device:
+https://daviddonnell.com/demos/ground-truth/estimator/
+
+First comment for the video, posted by you right after it goes up:
+
+How it was built, for anyone who wants to look under the hood.
+
+Code, tests and the build log are public: https://github.com/AvaJay1800/ground-truth
+
+The surveys are USGS lidar and the photos are USDA NAIP. Sources are in DATA_SOURCES.md in that repo.
+
+I worked the way I would inside your team: start from the real files, show every step and label anything that is an assumption. An earlier project measured the 2014 Oso landslide the same way: https://daviddonnell.com/demos/ground-truth/
+
+The video is encoded one frame at a time by Edge and written as a plain MP4, so every frame lasts exactly 1/30 of a second. `record.mjs` plays it back afterward and checks that the line moves a little on every frame of the sweep. I have not uploaded it to LinkedIn, so watch the preview once before you publish.
+
+To make it again: start the dev server, then `node clips/capture.mjs <framesDir> --video` and `node clips/record.mjs <framesDir> <checkDir>`.
 
 ## Document title
 
@@ -50,7 +75,7 @@ To record it again: start the dev server, then `node clips/capture.mjs <framesDi
 
 Two surveys of the same ground, flown seven years apart, sat 3.3 inches apart on ground that never moved.
 
-Across 44.6 acres, that is about 20,000 cubic yards of dirt that does not exist.
+Across 44.6 acres, that is about 20,000 cubic yards of earth that does not exist.
 
 I ran into it while building an earthwork estimator: two surface files in, cut, fill, trucks and a price out. I tried it on Little Dry Creek in Westminster, Colorado, using public USGS lidar flown before and after the job.
 
